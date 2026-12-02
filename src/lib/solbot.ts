@@ -403,6 +403,14 @@ const STRATEGY_META: Record<string, { name: string; color: string }> = {
     name: "Pump rider + trailing (honeypot-only)",
     color: "var(--strat-rider-trail-raw)",
   },
+  momentum_guard_raw: {
+    name: "Momentum + rug guard (honeypot-only)",
+    color: "var(--strat-momentum-guard-raw)",
+  },
+  pump_rider_trail_guard_raw: {
+    name: "Pump rider + trailing + guard (honeypot-only)",
+    color: "var(--strat-rider-guard-raw)",
+  },
 };
 
 export function strategyName(id: string, fallback?: string): string {
