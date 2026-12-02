@@ -13,6 +13,7 @@ import {
 import { Hint } from "./primitives";
 import { SizeToggle } from "./top";
 import {
+  bankroll,
   buildAccountSeries,
   buildEquityRows,
   fmtDateTime,
@@ -79,10 +80,10 @@ export function Hero({
   onSize: (s: TradeSize) => void;
 }) {
   const { ids, rows } = useEquityRows(feed, size);
-  const series = useMemo(() => buildAccountSeries(rows, ids), [rows, ids]);
+  const series = useMemo(() => buildAccountSeries(rows, ids, size), [rows, ids, size]);
   const [range, setRange] = useState<number | null>(null);
 
-  const start = 100 * ids.length;
+  const start = bankroll(size) * ids.length;
   const total = feed.strategies.reduce(
     (a, s) => a + ((size === 5 ? s.total_pnl5 : s.total_pnl) ?? 0),
     0,
@@ -97,7 +98,7 @@ export function Hero({
   return (
     <section aria-labelledby="account-heading" className="min-w-0">
       <p id="account-heading" className="text-sm font-medium text-muted-foreground">
-        Paper account · {ids.length} strategies · ${size} per trade
+        Paper account · {ids.length} strategies × ${bankroll(size)} · ${size} per trade
       </p>
       <p className="num mt-1 text-[clamp(2.5rem,7vw,3.5rem)] leading-none font-semibold tracking-tight">
         {fmtUsd(value, 2)}

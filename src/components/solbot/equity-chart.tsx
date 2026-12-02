@@ -12,6 +12,7 @@ import {
 
 import { EmptyState, Panel, useSize } from "./primitives";
 import {
+  bankroll,
   buildEquityRows,
   fmtClock,
   fmtDateTime,
@@ -31,15 +32,18 @@ function EquityTooltip({
   active,
   payload,
   label,
+  start = 100,
 }: {
   active?: boolean;
   payload?: TipItem[];
   label?: number;
+  start?: number;
 }) {
   if (!active || !payload?.length) return null;
   const items = payload
-    .filter((p): p is { dataKey: string; value: number } =>
-      typeof p.dataKey === "string" && typeof p.value === "number",
+    .filter(
+      (p): p is { dataKey: string; value: number } =>
+        typeof p.dataKey === "string" && typeof p.value === "number",
     )
     .sort((a, b) => b.value - a.value);
   return (
@@ -57,7 +61,7 @@ function EquityTooltip({
               />
               {strategyName(p.dataKey)}
             </span>
-            <span className={cn("num font-medium", p.value >= 100 ? "text-gain" : "text-loss")}>
+            <span className={cn("num font-medium", p.value >= start ? "text-gain" : "text-loss")}>
               {p.value.toFixed(2)}
             </span>
           </li>
@@ -79,7 +83,10 @@ export function EquityChart({
   const size = useSize();
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const ids = useMemo(() => strategies.map((s) => s.id), [strategies]);
-  const rows = useMemo(() => buildEquityRows(points, ids, started, size), [points, ids, started, size]);
+  const rows = useMemo(
+    () => buildEquityRows(points, ids, started, size),
+    [points, ids, started, size],
+  );
   const lineIds = useMemo(() => {
     const first = rows[0];
     return first ? Object.keys(first).filter((k) => k !== "ts") : ids;
@@ -96,16 +103,20 @@ export function EquityChart({
   return (
     <Panel
       title="Equity"
-      hint={`Account value after each closed trade. Every strategy starts at 100, $${size} per trade.`}
+      hint={`Account value after each closed trade. Every strategy starts at $${bankroll(size)}, $${size} per trade.`}
     >
       {rows.length === 0 ? (
         <EmptyState
           title="No closed trades to chart yet"
-          hint="Each strategy's line starts at 100 and steps with every closed trade."
+          hint={`Each strategy's line starts at $${bankroll(size)} and steps with every closed trade.`}
         />
       ) : (
         <div className="p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Show or hide strategies">
+          <div
+            className="mb-3 flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Show or hide strategies"
+          >
             {lineIds.map((id) => {
               const off = hidden.has(id);
               const color = strategyColor(id);
@@ -138,7 +149,11 @@ export function EquityChart({
                   type="number"
                   domain={["dataMin", "dataMax"]}
                   tickFormatter={(v: number) => fmtClock(v)}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+                  tick={{
+                    fill: "var(--muted-foreground)",
+                    fontSize: 11,
+                    fontFamily: "var(--font-mono)",
+                  }}
                   stroke="var(--border)"
                   tickLine={false}
                   minTickGap={48}
@@ -146,16 +161,24 @@ export function EquityChart({
                 <YAxis
                   width={44}
                   domain={["auto", "auto"]}
-                  tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }}
+                  tick={{
+                    fill: "var(--muted-foreground)",
+                    fontSize: 11,
+                    fontFamily: "var(--font-mono)",
+                  }}
                   stroke="var(--border)"
                   tickLine={false}
                   axisLine={false}
                 />
                 <Tooltip
-                  content={<EquityTooltip />}
+                  content={<EquityTooltip start={bankroll(size)} />}
                   cursor={{ stroke: "var(--muted-foreground)", strokeDasharray: "3 3" }}
                 />
-                <ReferenceLine y={100} stroke="var(--muted-foreground)" strokeDasharray="6 4" />
+                <ReferenceLine
+                  y={bankroll(size)}
+                  stroke="var(--muted-foreground)"
+                  strokeDasharray="6 4"
+                />
                 {lineIds.map((id) => (
                   <Line
                     key={id}
