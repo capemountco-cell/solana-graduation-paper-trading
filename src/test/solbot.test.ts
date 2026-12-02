@@ -81,7 +81,7 @@ describe("feed coercion", () => {
 });
 
 describe("equity rows", () => {
-  it("starts every strategy at 100 and carries values forward", () => {
+  it("starts every strategy at its bankroll and carries values forward", () => {
     const rows = buildEquityRows(
       [
         { strategy: "a", ts: 200, equity: 90, equity5: 95 },
@@ -97,6 +97,13 @@ describe("equity rows", () => {
       { ts: 300, a: 90, b: 110 },
     ]);
     expect(buildEquityRows([], ["a"], 100, 10)).toEqual([]);
+    const five = buildEquityRows(
+      [{ strategy: "a", ts: 200, equity: 90, equity5: 47 }],
+      ["a"],
+      100,
+      5,
+    );
+    expect(five[0]).toEqual({ ts: 100, a: 50 });
   });
 });
 
@@ -136,13 +143,13 @@ describe("backtest pick", () => {
 });
 
 describe("buildAccountSeries", () => {
-  it("sums every strategy's account, treating missing ones as their $100 start", () => {
+  it("sums every strategy's account, treating missing ones as their $100 start at $10 a trade", () => {
     const rows = [
       { ts: 1, a: 100, b: 100 },
       { ts: 2, a: 90, b: 100 },
       { ts: 3, a: 90 },
     ];
-    expect(buildAccountSeries(rows, ["a", "b"])).toEqual([
+    expect(buildAccountSeries(rows, ["a", "b"], 10)).toEqual([
       { ts: 1, value: 200 },
       { ts: 2, value: 190 },
       { ts: 3, value: 190 },

@@ -487,7 +487,12 @@ export function pickBacktests(rows: BacktestRow[]): BacktestPick[] {
 
 export type EquityRow = Record<string, number>;
 
-/** One row per timestamp with every strategy's account value carried forward; starts at 100. */
+/** Each strategy's paper account starts with ten trades' worth: $50 at $5 a trade, $100 at $10. */
+export function bankroll(size: TradeSize): number {
+  return size * 10;
+}
+
+/** One row per timestamp with every strategy's account value carried forward; starts at the bankroll. */
 export function buildEquityRows(
   points: EquityPoint[],
   strategyIds: string[],
@@ -504,7 +509,7 @@ export function buildEquityRows(
   for (const p of usable) if (!ids.includes(p.strategy)) ids.push(p.strategy);
   const startTs = started !== null && started < first.ts ? started : first.ts - 60;
   const last: EquityRow = {};
-  for (const id of ids) last[id] = 100;
+  for (const id of ids) last[id] = bankroll(size);
   const rows: EquityRow[] = [{ ts: startTs, ...last }];
   for (const p of usable) {
     last[p.strategy] = p.value;
@@ -516,16 +521,17 @@ export function buildEquityRows(
 }
 
 /**
- * The combined paper account: every strategy starts at $100, so the account starts at
- * 100 x strategies and moves by the sum of their results. One point per equity row.
+ * The combined paper account: every strategy starts at the bankroll for the trade size, so the
+ * account starts at bankroll x strategies and moves by the sum of their results. One point per row.
  */
 export function buildAccountSeries(
   rows: EquityRow[],
   strategyIds: string[],
+  size: TradeSize,
 ): { ts: number; value: number }[] {
   return rows.map((r) => {
     let value = 0;
-    for (const id of strategyIds) value += r[id] ?? 100;
+    for (const id of strategyIds) value += r[id] ?? bankroll(size);
     return { ts: r["ts"] ?? 0, value };
   });
 }
