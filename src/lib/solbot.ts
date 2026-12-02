@@ -46,6 +46,8 @@ export interface Strategy {
   ci90_high: N;
   equity: N;
   equity5: N;
+  /** false when the strategy is paused: it opens no new paper trades. */
+  active: boolean;
 }
 export interface EquityPoint {
   strategy: string;
@@ -238,6 +240,7 @@ export function normalizeFeed(input: unknown): Feed {
         ci90_high: num(s["ci90_high"]),
         equity: num(s["equity"]),
         equity5: num(s["equity5"]),
+        active: bool(s["active"]) ?? true,
       }))
       .sort((a, b2) => a.ord - b2.ord),
     equity: list(d["equity"]).flatMap((e) => {
@@ -530,6 +533,23 @@ export function sliceRange<T extends { ts: number }>(
   const i = points.findIndex((p) => p.ts >= from);
   if (i === -1) return points.slice(-1);
   return points.slice(Math.max(0, i - 1));
+}
+
+/**
+ * Focus view: keeps only the active strategies and their equity points, trades and open
+ * positions. With showAll, or when nothing is marked active, the feed comes back unchanged.
+ */
+export function focusFeed(feed: Feed, showAll: boolean): Feed {
+  if (showAll) return feed;
+  const ids = new Set(feed.strategies.filter((s) => s.active).map((s) => s.id));
+  if (ids.size === 0) return feed;
+  return {
+    ...feed,
+    strategies: feed.strategies.filter((s) => ids.has(s.id)),
+    equity: feed.equity.filter((e) => ids.has(e.strategy)),
+    open: feed.open.filter((o) => ids.has(o.strategy)),
+    trades: feed.trades.filter((t) => ids.has(t.strategy)),
+  };
 }
 
 // ---------- formatting ----------
