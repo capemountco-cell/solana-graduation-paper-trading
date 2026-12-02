@@ -222,13 +222,19 @@ function StrategyRow({ s, rows, size }: { s: Strategy; rows: EquityRow[]; size: 
   const total = size === 5 ? s.total_pnl5 : s.total_pnl;
   const v = verdict(s);
   const color = toneVar(total);
-  const sub = s.trades
+  const status = s.trades
     ? `${s.trades} ${s.trades === 1 ? "trade" : "trades"} · win ${s.win_rate === null ? "—" : Math.round(s.win_rate)}% · ${v.label}`
     : s.open
       ? `${s.open} open · no closed trades yet`
       : "Waiting for a first trade";
+  const sub = s.active ? status : `Paused · ${status}`;
   return (
-    <li className="flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-accent">
+    <li
+      className={
+        "flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-accent" +
+        (s.active ? "" : " opacity-60")
+      }
+    >
       <span
         className="size-2 shrink-0 rounded-full"
         style={{ backgroundColor: strategyColor(s.id) }}
@@ -253,16 +259,69 @@ function StrategyRow({ s, rows, size }: { s: Strategy; rows: EquityRow[]; size: 
   );
 }
 
-export function StrategyList({ feed, size }: { feed: Feed; size: TradeSize }) {
+/** Focus shows only the strategies still opening trades; All adds the paused ones. */
+function FocusToggle({
+  showAll,
+  onChange,
+  counts,
+}: {
+  showAll: boolean;
+  onChange: (showAll: boolean) => void;
+  counts: { active: number; all: number };
+}) {
+  const options = [
+    { all: false, label: `Focus · ${counts.active}` },
+    { all: true, label: `All · ${counts.all}` },
+  ];
+  return (
+    <div role="group" aria-label="Strategies shown" className="flex gap-1 rounded-xl bg-muted p-1">
+      {options.map((o) => (
+        <button
+          key={o.label}
+          type="button"
+          aria-pressed={showAll === o.all}
+          onClick={() => onChange(o.all)}
+          className={
+            "num min-h-9 rounded-lg px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden " +
+            (showAll === o.all
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground")
+          }
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function StrategyList({
+  feed,
+  size,
+  showAll,
+  onShowAll,
+  counts,
+}: {
+  feed: Feed;
+  size: TradeSize;
+  showAll: boolean;
+  onShowAll: (showAll: boolean) => void;
+  counts: { active: number; all: number };
+}) {
   const { rows } = useEquityRows(feed, size);
   const list = [...feed.strategies].sort((a, b) => a.ord - b.ord);
   return (
     <section aria-labelledby="strategies-heading" className="min-w-0">
-      <div className="flex items-baseline justify-between gap-3 px-3">
-        <h2 id="strategies-heading" className="text-xl font-bold tracking-tight">
-          Strategies
-        </h2>
-        <span className="text-xs text-muted-foreground">Total P&amp;L, after fees</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3">
+        <div className="min-w-0">
+          <h2 id="strategies-heading" className="text-xl font-bold tracking-tight">
+            Strategies
+          </h2>
+          <p className="text-xs text-muted-foreground">Total P&amp;L, after fees</p>
+        </div>
+        {counts.all > counts.active && counts.active > 0 ? (
+          <FocusToggle showAll={showAll} onChange={onShowAll} counts={counts} />
+        ) : null}
       </div>
       {list.length ? (
         <ul className="mt-2 space-y-0.5">

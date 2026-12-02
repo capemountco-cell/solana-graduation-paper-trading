@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildAccountSeries,
+  focusFeed,
   sliceRange,
   buildEquityRows,
   fmtAgo,
@@ -159,5 +160,36 @@ describe("sliceRange", () => {
   });
   it("keeps the last point when nothing falls inside the window", () => {
     expect(sliceRange(pts, 5, 100).map((p) => p.ts)).toEqual([40]);
+  });
+});
+
+describe("focusFeed", () => {
+  const feed = normalizeFeed({
+    strategies: [
+      { id: "a", ord: 1, active: true },
+      { id: "b", ord: 2, active: false },
+    ],
+    equity: [
+      { strategy: "a", ts: 1, equity: 101 },
+      { strategy: "b", ts: 2, equity: 99 },
+    ],
+    open: [{ id: 1, strategy: "b" }],
+    trades: [
+      { id: 2, strategy: "a" },
+      { id: 3, strategy: "b" },
+    ],
+  });
+  it("keeps only active strategies and their equity, trades and positions", () => {
+    const f = focusFeed(feed, false);
+    expect(f.strategies.map((s) => s.id)).toEqual(["a"]);
+    expect(f.equity.map((e) => e.strategy)).toEqual(["a"]);
+    expect(f.open).toEqual([]);
+    expect(f.trades.map((t) => t.strategy)).toEqual(["a"]);
+  });
+  it("returns everything when showing all", () => {
+    expect(focusFeed(feed, true)).toBe(feed);
+  });
+  it("treats a strategy without the flag as active", () => {
+    expect(normalizeFeed({ strategies: [{ id: "x" }] }).strategies[0]?.active).toBe(true);
   });
 });

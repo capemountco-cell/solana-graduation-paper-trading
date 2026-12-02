@@ -12,15 +12,18 @@ import { Scorecard } from "@/components/solbot/scorecard";
 import { Hero, StrategyList } from "@/components/solbot/hero";
 import { FeedDown, Header, KpiRow, LoadingState } from "@/components/solbot/top";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { feedQueryOptions, type TradeSize } from "@/lib/solbot";
+import { feedQueryOptions, focusFeed, type TradeSize } from "@/lib/solbot";
 
 const DESCRIPTION =
   "Live dashboard for a paper-trading research bot that simulates trading new Solana memecoins right after they graduate from Pump.fun. No real money.";
 
 export const Route = createFileRoute("/")({
   // ?size=5 switches every P&L figure to $5 per trade; $10 is the default.
-  validateSearch: (search: Record<string, unknown>): { size?: 5 } =>
-    search["size"] === 5 || search["size"] === "5" ? { size: 5 } : {},
+  // ?all=1 shows paused strategies too; by default the page focuses on the active ones.
+  validateSearch: (search: Record<string, unknown>): { size?: 5; all?: 1 } => ({
+    ...(search["size"] === 5 || search["size"] === "5" ? { size: 5 as const } : {}),
+    ...(search["all"] === 1 || search["all"] === "1" ? { all: 1 as const } : {}),
+  }),
   head: () => ({
     meta: [
       { title: "Solbot Live — paper-trading dashboard for Pump.fun graduations" },
@@ -38,17 +41,25 @@ function Index() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const size: TradeSize = search.size === 5 ? 5 : 10;
-  const setSize = (next: TradeSize) => {
-    void navigate({
-      to: ".",
-      search: next === 5 ? { size: 5 } : {},
-      replace: true,
-      resetScroll: false,
-    });
+  const showAll = search.all === 1;
+  const go = (next: { size?: 5; all?: 1 }) => {
+    void navigate({ to: ".", search: next, replace: true, resetScroll: false });
   };
+  const setSize = (next: TradeSize) =>
+    go({ ...(next === 5 ? { size: 5 } : {}), ...(showAll ? { all: 1 } : {}) });
+  const setShowAll = (next: boolean) =>
+    go({ ...(size === 5 ? { size: 5 } : {}), ...(next ? { all: 1 } : {}) });
 
   // The feed is polled in the browser only; the page has no backend of its own.
-  const { data: feed, isError, dataUpdatedAt } = useQuery(feedQueryOptions);
+  const { data: rawFeed, isError, dataUpdatedAt } = useQuery(feedQueryOptions);
+  // Strategy sections follow the Focus / All filter; token research always shows everything.
+  const feed = rawFeed ? focusFeed(rawFeed, showAll) : undefined;
+  const counts = rawFeed
+    ? {
+        active: rawFeed.strategies.filter((s) => s.active).length,
+        all: rawFeed.strategies.length,
+      }
+    : { active: 0, all: 0 };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -84,7 +95,13 @@ function Index() {
                     className="grid scroll-mt-20 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-10"
                   >
                     <Hero feed={feed} size={size} onSize={setSize} />
-                    <StrategyList feed={feed} size={size} />
+                    <StrategyList
+                      feed={feed}
+                      size={size}
+                      showAll={showAll}
+                      onShowAll={setShowAll}
+                      counts={counts}
+                    />
                   </div>
                   <section aria-label="Right now">
                     <h2 className="mb-3 text-xl font-bold tracking-tight">Right now</h2>
