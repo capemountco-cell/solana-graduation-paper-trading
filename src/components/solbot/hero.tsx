@@ -228,12 +228,12 @@ function StrategyRow({ s, rows, size }: { s: Strategy; rows: EquityRow[]; size: 
     : s.open
       ? `${s.open} open · no closed trades yet`
       : "Waiting for a first trade";
-  const sub = s.active ? status : `Paused · ${status}`;
+  const sub = !s.active ? `Paused · ${status}` : s.focus ? status : `Background · ${status}`;
   return (
     <li
       className={
         "flex items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors hover:bg-accent" +
-        (s.active ? "" : " opacity-60")
+        (s.active && s.focus ? "" : " opacity-60")
       }
     >
       <span
@@ -260,7 +260,7 @@ function StrategyRow({ s, rows, size }: { s: Strategy; rows: EquityRow[]; size: 
   );
 }
 
-/** Focus shows only the strategies still opening trades; All adds the paused ones. */
+/** Focus shows only the focus strategies; All adds the ones trading in the background or paused. */
 function FocusToggle({
   showAll,
   onChange,

@@ -19,7 +19,7 @@ const DESCRIPTION =
 
 export const Route = createFileRoute("/")({
   // ?size=5 switches every P&L figure to $5 per trade; $10 is the default.
-  // ?all=1 shows paused strategies too; by default the page focuses on the active ones.
+  // ?all=1 shows every strategy; by default the page focuses on the focus set (the momentum family).
   validateSearch: (search: Record<string, unknown>): { size?: 5; all?: 1 } => ({
     ...(search["size"] === 5 || search["size"] === "5" ? { size: 5 as const } : {}),
     ...(search["all"] === 1 || search["all"] === "1" ? { all: 1 as const } : {}),
@@ -56,7 +56,7 @@ function Index() {
   const feed = rawFeed ? focusFeed(rawFeed, showAll) : undefined;
   const counts = rawFeed
     ? {
-        active: rawFeed.strategies.filter((s) => s.active).length,
+        active: rawFeed.strategies.filter((s) => s.focus).length,
         all: rawFeed.strategies.length,
       }
     : { active: 0, all: 0 };

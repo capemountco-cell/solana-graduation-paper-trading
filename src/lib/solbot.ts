@@ -48,6 +48,8 @@ export interface Strategy {
   equity5: N;
   /** false when the strategy is paused: it opens no new paper trades. */
   active: boolean;
+  /** true for the strategies the home view focuses on; the rest keep paper trading in the background. */
+  focus: boolean;
 }
 export interface EquityPoint {
   strategy: string;
@@ -241,6 +243,7 @@ export function normalizeFeed(input: unknown): Feed {
         equity: num(s["equity"]),
         equity5: num(s["equity5"]),
         active: bool(s["active"]) ?? true,
+        focus: bool(s["focus"]) ?? bool(s["active"]) ?? true,
       }))
       .sort((a, b2) => a.ord - b2.ord),
     equity: list(d["equity"]).flatMap((e) => {
@@ -550,12 +553,12 @@ export function sliceRange<T extends { ts: number }>(
 }
 
 /**
- * Focus view: keeps only the active strategies and their equity points, trades and open
- * positions. With showAll, or when nothing is marked active, the feed comes back unchanged.
+ * Focus view: keeps only the focus strategies and their equity points, trades and open
+ * positions. With showAll, or when nothing is marked focus, the feed comes back unchanged.
  */
 export function focusFeed(feed: Feed, showAll: boolean): Feed {
   if (showAll) return feed;
-  const ids = new Set(feed.strategies.filter((s) => s.active).map((s) => s.id));
+  const ids = new Set(feed.strategies.filter((s) => s.focus).map((s) => s.id));
   if (ids.size === 0) return feed;
   return {
     ...feed,
