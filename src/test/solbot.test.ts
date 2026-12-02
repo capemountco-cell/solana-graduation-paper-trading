@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildAccountSeries,
+  sliceRange,
   buildEquityRows,
   fmtAgo,
   fmtHeld,
@@ -129,5 +131,33 @@ describe("backtest pick", () => {
   });
   it("picks nothing when no train config has 30 trades", () => {
     expect(pickBacktests([row({ trades: 12 })])[0]?.train).toBeNull();
+  });
+});
+
+describe("buildAccountSeries", () => {
+  it("sums every strategy's account, treating missing ones as their $100 start", () => {
+    const rows = [
+      { ts: 1, a: 100, b: 100 },
+      { ts: 2, a: 90, b: 100 },
+      { ts: 3, a: 90 },
+    ];
+    expect(buildAccountSeries(rows, ["a", "b"])).toEqual([
+      { ts: 1, value: 200 },
+      { ts: 2, value: 190 },
+      { ts: 3, value: 190 },
+    ]);
+  });
+});
+
+describe("sliceRange", () => {
+  const pts = [10, 20, 30, 40].map((ts) => ({ ts }));
+  it("returns everything for the All range", () => {
+    expect(sliceRange(pts, null, 40)).toEqual(pts);
+  });
+  it("keeps the window plus one earlier point as the line's start", () => {
+    expect(sliceRange(pts, 15, 40).map((p) => p.ts)).toEqual([20, 30, 40]);
+  });
+  it("keeps the last point when nothing falls inside the window", () => {
+    expect(sliceRange(pts, 5, 100).map((p) => p.ts)).toEqual([40]);
   });
 });

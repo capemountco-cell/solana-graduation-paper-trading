@@ -390,6 +390,16 @@ const STRATEGY_META: Record<string, { name: string; color: string }> = {
   scalper_98: { name: "98% trap", color: "var(--strat-scalper)" },
   pump_rider: { name: "Pump rider", color: "var(--strat-rider)" },
   pump_rider_raw: { name: "Pump rider (honeypot-only)", color: "var(--strat-rider-raw)" },
+  momentum_5m_raw: { name: "5-min momentum (honeypot-only)", color: "var(--strat-momentum-raw)" },
+  momentum_trail: { name: "Momentum + trailing exit", color: "var(--strat-momentum-trail)" },
+  momentum_trail_raw: {
+    name: "Momentum + trailing (honeypot-only)",
+    color: "var(--strat-momentum-trail-raw)",
+  },
+  pump_rider_trail_raw: {
+    name: "Pump rider + trailing (honeypot-only)",
+    color: "var(--strat-rider-trail-raw)",
+  },
 };
 
 export function strategyName(id: string, fallback?: string): string {
@@ -492,6 +502,34 @@ export function buildEquityRows(
     else rows.push({ ts: p.ts, ...last });
   }
   return rows;
+}
+
+/**
+ * The combined paper account: every strategy starts at $100, so the account starts at
+ * 100 x strategies and moves by the sum of their results. One point per equity row.
+ */
+export function buildAccountSeries(
+  rows: EquityRow[],
+  strategyIds: string[],
+): { ts: number; value: number }[] {
+  return rows.map((r) => {
+    let value = 0;
+    for (const id of strategyIds) value += r[id] ?? 100;
+    return { ts: r["ts"] ?? 0, value };
+  });
+}
+
+/** Keeps the points inside the last `seconds` (all of them for null), plus the one just before as a start. */
+export function sliceRange<T extends { ts: number }>(
+  points: T[],
+  seconds: number | null,
+  now: number,
+): T[] {
+  if (seconds === null || points.length === 0) return points;
+  const from = now - seconds;
+  const i = points.findIndex((p) => p.ts >= from);
+  if (i === -1) return points.slice(-1);
+  return points.slice(Math.max(0, i - 1));
 }
 
 // ---------- formatting ----------
