@@ -1,19 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { MotionConfig } from "framer-motion";
+import { ChartLine, ListOrdered, Radio, TrendingUp } from "lucide-react";
 
 import { Backtest, HowItWorks } from "@/components/solbot/backtest";
 import { EquityChart } from "@/components/solbot/equity-chart";
 import { OpenPositions, TradeFeed } from "@/components/solbot/live";
 import { SizeContext } from "@/components/solbot/primitives";
-import {
-  BaseRates,
-  FailReasons,
-  Graduations,
-  Movers,
-  Timing,
-} from "@/components/solbot/research";
+import { BaseRates, FailReasons, Graduations, Movers, Timing } from "@/components/solbot/research";
 import { Scorecard } from "@/components/solbot/scorecard";
+import { Hero, StrategyList } from "@/components/solbot/hero";
 import { FeedDown, Header, KpiRow, LoadingState } from "@/components/solbot/top";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { feedQueryOptions, type TradeSize } from "@/lib/solbot";
@@ -43,7 +39,12 @@ function Index() {
   const navigate = Route.useNavigate();
   const size: TradeSize = search.size === 5 ? 5 : 10;
   const setSize = (next: TradeSize) => {
-    void navigate({ to: ".", search: next === 5 ? { size: 5 } : {}, replace: true, resetScroll: false });
+    void navigate({
+      to: ".",
+      search: next === 5 ? { size: 5 } : {},
+      replace: true,
+      resetScroll: false,
+    });
   };
 
   // The feed is polled in the browser only; the page has no backend of its own.
@@ -58,17 +59,15 @@ function Index() {
               solUsd={feed?.overview.sol_usd ?? null}
               updatedAt={dataUpdatedAt}
               isError={isError}
-              size={size}
-              onSize={setSize}
             />
-            <main className="mx-auto max-w-[1500px] space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-4">
+            <main className="mx-auto max-w-[1200px] space-y-6 px-4 pt-2 pb-28 sm:space-y-8 sm:px-6 md:pb-10">
               {isError && feed ? (
                 <p
                   role="status"
-                  className="rounded-md border border-loss/30 bg-loss/5 px-3 py-2 text-xs text-muted-foreground"
+                  className="rounded-2xl bg-loss/8 px-4 py-3 text-sm text-muted-foreground"
                 >
-                  <span className="font-medium text-loss">Couldn't refresh the feed.</span> Showing
-                  the last data received; retrying every 10 seconds.
+                  <span className="font-semibold text-loss">Couldn't refresh the feed.</span>{" "}
+                  Showing the last data received; retrying every 10 seconds.
                 </p>
               ) : null}
 
@@ -80,34 +79,85 @@ function Index() {
                 )
               ) : (
                 <>
-                  <KpiRow feed={feed} size={size} />
-                  <div className="grid gap-3 sm:gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                  <div
+                    id="home"
+                    className="grid scroll-mt-20 gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-10"
+                  >
+                    <Hero feed={feed} size={size} onSize={setSize} />
+                    <StrategyList feed={feed} size={size} />
+                  </div>
+                  <section aria-label="Right now">
+                    <h2 className="mb-3 text-xl font-bold tracking-tight">Right now</h2>
+                    <KpiRow feed={feed} size={size} />
+                  </section>
+                  <div
+                    id="live"
+                    className="grid scroll-mt-20 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+                  >
                     <OpenPositions positions={feed.open} />
                     <TradeFeed trades={feed.trades} />
                   </div>
-                  <Scorecard strategies={feed.strategies} />
-                  <EquityChart
-                    points={feed.equity}
-                    strategies={feed.strategies}
-                    started={feed.overview.started}
-                  />
-                  <Graduations tokens={feed.tokens} />
-                  <div className="grid gap-3 sm:gap-4 lg:grid-cols-2">
-                    <Movers movers={feed.movers} />
-                    <Timing timing={feed.timing} />
+                  <div id="scorecard" className="scroll-mt-20 space-y-4">
+                    <Scorecard strategies={feed.strategies} />
+                    <EquityChart
+                      points={feed.equity}
+                      strategies={feed.strategies}
+                      started={feed.overview.started}
+                    />
                   </div>
-                  <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-                    <BaseRates base={feed.base} />
-                    <FailReasons fails={feed.fails} />
+                  <div id="research" className="scroll-mt-20 space-y-4">
+                    <Graduations tokens={feed.tokens} />
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <Movers movers={feed.movers} />
+                      <Timing timing={feed.timing} />
+                    </div>
+                    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                      <BaseRates base={feed.base} />
+                      <FailReasons fails={feed.fails} />
+                    </div>
                   </div>
-                  <Backtest backfill={feed.backfill} rows={feed.backtest} />
+                  <div id="backtest" className="scroll-mt-20">
+                    <Backtest backfill={feed.backfill} rows={feed.backtest} />
+                  </div>
                 </>
               )}
               <HowItWorks />
             </main>
+            <TabBar />
           </div>
         </SizeContext.Provider>
       </TooltipProvider>
     </MotionConfig>
+  );
+}
+
+const TABS = [
+  { href: "#home", label: "Home", icon: TrendingUp },
+  { href: "#live", label: "Live", icon: Radio },
+  { href: "#scorecard", label: "Scores", icon: ListOrdered },
+  { href: "#backtest", label: "Backtest", icon: ChartLine },
+] as const;
+
+/** Phone-only bottom bar that jumps between the page's sections. */
+function TabBar() {
+  return (
+    <nav
+      aria-label="Sections"
+      className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+    >
+      <ul className="grid grid-cols-4">
+        {TABS.map(({ href, label, icon: Icon }) => (
+          <li key={href}>
+            <a
+              href={href}
+              className="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground focus-visible:text-foreground"
+            >
+              <Icon className="size-5" aria-hidden="true" />
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }

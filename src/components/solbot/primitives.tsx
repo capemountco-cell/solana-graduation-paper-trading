@@ -31,10 +31,10 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-lg border bg-card", className)}>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-3 py-2.5 sm:px-4">
+    <section className={cn("min-w-0 rounded-3xl border bg-card", className)}>
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 pt-4 pb-2 sm:px-5">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold tracking-wide text-foreground uppercase">{title}</h2>
+          <h2 className="text-xl font-bold tracking-tight text-foreground">{title}</h2>
           {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}
         </div>
         {right ? <div className="num text-xs text-muted-foreground">{right}</div> : null}
@@ -46,7 +46,7 @@ export function Panel({
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="m-3 rounded-md border border-dashed px-4 py-8 text-center sm:m-4">
+    <div className="m-3 rounded-2xl bg-muted px-4 py-8 text-center sm:m-4">
       <p className="text-sm font-medium text-foreground">{title}</p>
       {hint ? <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">{hint}</p> : null}
     </div>
@@ -78,7 +78,7 @@ export function Hint({
           {children}
         </button>
       </TooltipTrigger>
-      <TooltipContent className="max-w-64 border bg-popover text-xs leading-relaxed text-popover-foreground">
+      <TooltipContent className="max-w-64 rounded-xl border bg-popover text-xs leading-relaxed text-popover-foreground shadow-lg">
         {content}
       </TooltipContent>
     </Tooltip>
@@ -90,13 +90,13 @@ export function StrategyChip({ id, className }: { id: string; className?: string
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-sm border px-1.5 py-0.5 text-[11px] leading-4 font-medium",
+        "inline-flex max-w-full items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] leading-4 font-semibold",
         className,
       )}
       style={{
         color,
         borderColor: `color-mix(in oklab, ${color} 35%, transparent)`,
-        backgroundColor: `color-mix(in oklab, ${color} 10%, transparent)`,
+        backgroundColor: `color-mix(in oklab, ${color} 8%, transparent)`,
       }}
     >
       <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />

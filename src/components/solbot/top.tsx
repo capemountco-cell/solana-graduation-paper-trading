@@ -1,13 +1,22 @@
 import { Ago, Panel } from "./primitives";
-import { fmtInt, fmtMoney, fmtShare, fmtUsd, toneClass, type Feed, type TradeSize } from "@/lib/solbot";
+import {
+  fmtInt,
+  fmtMoney,
+  fmtShare,
+  fmtUsd,
+  toneClass,
+  type Feed,
+  type TradeSize,
+} from "@/lib/solbot";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
+import { TrendingUp } from "lucide-react";
 
 function UpdatedAgo({ at }: { at: number }) {
   const now = useNow();
   if (!at || !now) return <>connecting…</>;
-  return <>updated {Math.max(0, now - Math.floor(at / 1000))}s ago</>;
+  return <>{Math.max(0, now - Math.floor(at / 1000))}s ago</>;
 }
 
 export function SizeToggle({
@@ -18,26 +27,27 @@ export function SizeToggle({
   onChange: (size: TradeSize) => void;
 }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-[11px] tracking-wide text-muted-foreground uppercase">Per trade</span>
-      <div role="group" aria-label="Trade size" className="flex rounded-md border bg-muted p-0.5">
-        {([5, 10] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={size === s}
-            onClick={() => onChange(s)}
-            className={cn(
-              "num rounded-sm px-3 py-1 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
-              size === s
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            ${s}
-          </button>
-        ))}
-      </div>
+    <div
+      role="group"
+      aria-label="Trade size"
+      className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
+    >
+      {([5, 10] as const).map((s) => (
+        <button
+          key={s}
+          type="button"
+          aria-pressed={size === s}
+          onClick={() => onChange(s)}
+          className={cn(
+            "num min-h-10 rounded-lg px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+            size === s
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          ${s} per trade
+        </button>
+      ))}
     </div>
   );
 }
@@ -46,58 +56,44 @@ export function Header({
   solUsd,
   updatedAt,
   isError,
-  size,
-  onSize,
 }: {
   solUsd: number | null;
   updatedAt: number;
   isError: boolean;
-  size: TradeSize;
-  onSize: (size: TradeSize) => void;
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1500px] flex-col gap-2 px-3 py-2.5 sm:px-6 md:flex-row md:items-center md:justify-between">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 md:flex md:gap-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <h1 className="truncate text-lg font-bold tracking-tight">
-              Solbot <span className="text-primary">Live</span>
-            </h1>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="relative flex size-2">
-                {!isError ? (
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-gain opacity-70" />
-                ) : null}
-                <span
-                  className={cn(
-                    "relative inline-flex size-2 rounded-full",
-                    isError ? "bg-loss" : "bg-gain",
-                  )}
-                />
-              </span>
-              <span
-                className={cn(
-                  "num text-[11px] font-bold tracking-widest",
-                  isError ? "text-loss" : "text-gain",
-                )}
-              >
-                {isError ? "RETRYING" : "LIVE"}
-              </span>
-            </div>
-          </div>
-          <span className="num shrink-0 text-xs text-muted-foreground md:order-last">
-            <UpdatedAgo at={updatedAt} />
+    <header className="sticky top-0 z-30 bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2">
+          <TrendingUp className="size-5 shrink-0" aria-hidden="true" />
+          <h1 className="truncate text-[17px] font-bold tracking-tight">Solbot</h1>
+          <span className="hidden rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground sm:inline">
+            Paper trading · no real money
           </span>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <span className="rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
-            Paper trading only · no real money
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="num hidden text-sm text-muted-foreground sm:inline">
+            SOL <span className="font-semibold text-foreground">{fmtUsd(solUsd, 2)}</span>
           </span>
-          <span className="num text-sm">
-            <span className="text-muted-foreground">SOL </span>
-            <span className="font-medium">{fmtUsd(solUsd, 2)}</span>
+          <span className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1.5 text-xs font-semibold">
+            <span className="relative flex size-2">
+              {!isError ? (
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-gain opacity-60" />
+              ) : null}
+              <span
+                className={cn(
+                  "relative inline-flex size-2 rounded-full",
+                  isError ? "bg-loss" : "bg-gain",
+                )}
+              />
+            </span>
+            <span className={isError ? "text-loss" : "text-foreground"}>
+              {isError ? "Retrying" : "Live"}
+            </span>
+            <span className="num font-medium text-muted-foreground">
+              · <UpdatedAgo at={updatedAt} />
+            </span>
           </span>
-          <SizeToggle size={size} onChange={onSize} />
         </div>
       </div>
     </header>
@@ -116,9 +112,11 @@ function Kpi({
   valueClass?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-lg border bg-card px-3 py-3 sm:px-4">
-      <p className="truncate text-[11px] tracking-wide text-muted-foreground uppercase">{label}</p>
-      <p className={cn("num mt-1 truncate text-xl font-bold sm:text-2xl", valueClass)}>{value}</p>
+    <div className="min-w-0 rounded-2xl border bg-card px-4 py-3.5">
+      <p className="truncate text-xs font-medium text-muted-foreground">{label}</p>
+      <p className={cn("num mt-1 truncate text-2xl font-semibold tracking-tight", valueClass)}>
+        {value}
+      </p>
       <p className="num mt-0.5 truncate text-xs text-muted-foreground">{sub}</p>
     </div>
   );
@@ -134,10 +132,18 @@ export function KpiRow({ feed, size }: { feed: Feed; size: TradeSize }) {
     ? feed.strategies.reduce((a, s) => a + ((size === 5 ? s.total_pnl5 : s.total_pnl) ?? 0), 0)
     : null;
   const passPct =
-    o.safety_passed !== null && o.safety_checked ? (o.safety_passed / o.safety_checked) * 100 : null;
+    o.safety_passed !== null && o.safety_checked
+      ? (o.safety_passed / o.safety_checked) * 100
+      : null;
   const ticks = o.ticks_10m;
   const healthClass =
-    ticks === null ? "text-muted-foreground" : ticks >= 8 ? "text-gain" : ticks >= 5 ? "text-primary" : "text-loss";
+    ticks === null
+      ? "text-muted-foreground"
+      : ticks >= 8
+        ? "text-gain"
+        : ticks >= 5
+          ? "text-foreground"
+          : "text-loss";
 
   return (
     <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -151,7 +157,9 @@ export function KpiRow({ feed, size }: { feed: Feed; size: TradeSize }) {
         value={
           <>
             {fmtInt(o.safety_passed)}{" "}
-            <span className="text-sm font-medium text-muted-foreground">{fmtShare(passPct, 0)}</span>
+            <span className="text-sm font-medium text-muted-foreground">
+              {fmtShare(passPct, 0)}
+            </span>
           </>
         }
         sub={`of ${fmtInt(o.safety_checked)} checked`}
@@ -201,12 +209,14 @@ export function LoadingState() {
     <div className="space-y-3" aria-busy="true" aria-label="Loading the live feed">
       <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="h-[92px] animate-pulse rounded-lg border bg-card" />
+          <div key={i} className="h-[92px] animate-pulse rounded-2xl bg-muted" />
         ))}
       </div>
-      <div className="h-64 animate-pulse rounded-lg border bg-card" />
-      <div className="h-80 animate-pulse rounded-lg border bg-card" />
-      <p className="num text-center text-xs text-muted-foreground">Connecting to the Solbot feed…</p>
+      <div className="h-64 animate-pulse rounded-3xl bg-muted" />
+      <div className="h-80 animate-pulse rounded-3xl bg-muted" />
+      <p className="num text-center text-xs text-muted-foreground">
+        Connecting to the Solbot feed…
+      </p>
     </div>
   );
 }

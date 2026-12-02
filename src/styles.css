@@ -75,44 +75,49 @@
 }
 
 @theme {
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Solbot Live is a dark trading terminal: one palette, no light mode. */
+/* Solbot Live: a bright, calm trading-app look. White ground, near-black ink, one green for gains,
+   one orange-red for losses; strategy colors are deep enough to read on white. */
 :root {
-  color-scheme: dark;
-  --radius: 0.5rem;
-  --background: oklch(0.145 0.006 250);
-  --foreground: oklch(0.93 0.008 90);
-  --card: oklch(0.182 0.008 250);
-  --card-foreground: oklch(0.93 0.008 90);
-  --popover: oklch(0.215 0.01 250);
-  --popover-foreground: oklch(0.93 0.008 90);
-  --primary: oklch(0.82 0.16 80);
-  --primary-foreground: oklch(0.18 0.03 80);
-  --secondary: oklch(0.235 0.01 250);
-  --secondary-foreground: oklch(0.93 0.008 90);
-  --muted: oklch(0.225 0.008 250);
-  --muted-foreground: oklch(0.68 0.015 250);
-  --accent: oklch(0.26 0.012 250);
-  --accent-foreground: oklch(0.93 0.008 90);
-  --destructive: oklch(0.68 0.21 22);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.275 0.01 250);
-  --input: oklch(0.3 0.01 250);
-  --ring: oklch(0.82 0.16 80);
-  --gain: oklch(0.8 0.19 150);
-  --loss: oklch(0.68 0.21 22);
-  /* One fixed color per strategy, used by chips, tables and the equity chart. */
-  --strat-control: oklch(0.74 0.02 250);
-  --strat-safe: oklch(0.8 0.13 215);
-  --strat-momentum: oklch(0.72 0.17 295);
-  --strat-dip: oklch(0.88 0.16 100);
-  --strat-dip-raw: oklch(0.74 0.12 180);
-  --strat-scalper: oklch(0.72 0.2 350);
-  --strat-rider: oklch(0.74 0.17 45);
-  --strat-rider-raw: oklch(0.68 0.16 255);
+  color-scheme: light;
+  --radius: 1rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.17 0.005 250);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.17 0.005 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.17 0.005 250);
+  --primary: oklch(0.17 0.005 250);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.965 0.002 250);
+  --secondary-foreground: oklch(0.17 0.005 250);
+  --muted: oklch(0.965 0.002 250);
+  --muted-foreground: oklch(0.47 0.01 250);
+  --accent: oklch(0.955 0.003 250);
+  --accent-foreground: oklch(0.17 0.005 250);
+  --destructive: oklch(0.55 0.17 40);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.93 0.003 250);
+  --input: oklch(0.9 0.004 250);
+  --ring: oklch(0.17 0.005 250);
+  --gain: oklch(0.52 0.12 158);
+  --loss: oklch(0.55 0.17 40);
+  /* One fixed color per strategy, used by chips, rows and the equity chart. */
+  --strat-control: oklch(0.55 0.015 250);
+  --strat-safe: oklch(0.52 0.13 235);
+  --strat-momentum: oklch(0.5 0.2 295);
+  --strat-dip: oklch(0.6 0.14 85);
+  --strat-dip-raw: oklch(0.55 0.11 185);
+  --strat-scalper: oklch(0.55 0.2 355);
+  --strat-rider: oklch(0.6 0.16 50);
+  --strat-rider-raw: oklch(0.5 0.17 265);
+  --strat-momentum-raw: oklch(0.6 0.16 315);
+  --strat-momentum-trail: oklch(0.45 0.13 155);
+  --strat-momentum-trail-raw: oklch(0.6 0.13 140);
+  --strat-rider-trail-raw: oklch(0.45 0.15 25);
   --chart-1: var(--strat-safe);
   --chart-2: var(--strat-momentum);
   --chart-3: var(--strat-dip);
@@ -141,15 +146,16 @@
   }
 }
 
-/* Numbers: monospace with fixed-width digits so columns line up. */
+/* Numbers: fixed-width digits so columns and big figures don't jiggle as they update. */
 @utility num {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 @keyframes flash-new {
   from {
-    background-color: color-mix(in oklab, var(--primary) 32%, transparent);
+    background-color: color-mix(in oklab, var(--gain) 14%, transparent);
   }
   to {
     background-color: transparent;
