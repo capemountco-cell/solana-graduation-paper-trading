@@ -173,8 +173,8 @@ describe("sliceRange", () => {
 describe("focusFeed", () => {
   const feed = normalizeFeed({
     strategies: [
-      { id: "a", ord: 1, active: true },
-      { id: "b", ord: 2, active: false },
+      { id: "a", ord: 1, active: true, focus: true },
+      { id: "b", ord: 2, active: true, focus: false },
     ],
     equity: [
       { strategy: "a", ts: 1, equity: 101 },
@@ -186,7 +186,7 @@ describe("focusFeed", () => {
       { id: 3, strategy: "b" },
     ],
   });
-  it("keeps only active strategies and their equity, trades and positions", () => {
+  it("keeps only focus strategies and their equity, trades and positions", () => {
     const f = focusFeed(feed, false);
     expect(f.strategies.map((s) => s.id)).toEqual(["a"]);
     expect(f.equity.map((e) => e.strategy)).toEqual(["a"]);
@@ -198,5 +198,9 @@ describe("focusFeed", () => {
   });
   it("treats a strategy without the flag as active", () => {
     expect(normalizeFeed({ strategies: [{ id: "x" }] }).strategies[0]?.active).toBe(true);
+  });
+  it("falls back to the active flag when the feed has no focus flag", () => {
+    const s = normalizeFeed({ strategies: [{ id: "x", active: false }] }).strategies[0];
+    expect(s?.focus).toBe(false);
   });
 });
