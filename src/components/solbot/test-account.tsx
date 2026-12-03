@@ -24,7 +24,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 const th =
   "px-3 py-2 text-left text-[11px] font-medium tracking-wide text-muted-foreground uppercase";
 
-/** The $50 test account: real Jupiter quotes for every momentum signal, paired with the paper trade. */
+/** The test account: real Jupiter quotes for every signal of the mirrored strategy, paired with the paper trade. */
 export function TestAccount({ exec, trades }: { exec: ExecAccount | null; trades: ExecTrade[] }) {
   if (!exec) return null;
   const balance = execBalance(exec);
@@ -39,7 +39,7 @@ export function TestAccount({ exec, trades }: { exec: ExecAccount | null; trades
       hint={
         live
           ? "Real money: real swaps through Jupiter, mirroring one strategy."
-          : "Fake money priced with real Jupiter quotes: what a real $5 buy and sell would have returned, network fees included. No wallet, no real money."
+          : `Fake money priced with real Jupiter quotes: what a real $${exec.size_usd ?? 5} buy and sell would have returned, network fees included. No wallet, no real money.`
       }
       right={
         <span
