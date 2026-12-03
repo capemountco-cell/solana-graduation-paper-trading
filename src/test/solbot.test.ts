@@ -5,6 +5,7 @@ import {
   focusFeed,
   sliceRange,
   buildEquityRows,
+  execBalance,
   fmtAgo,
   fmtHeld,
   fmtInt,
@@ -167,6 +168,19 @@ describe("sliceRange", () => {
   });
   it("keeps the last point when nothing falls inside the window", () => {
     expect(sliceRange(pts, 5, 100).map((p) => p.ts)).toEqual([40]);
+  });
+});
+
+describe("test account", () => {
+  it("parses the exec block and computes the balance from bankroll plus closed results", () => {
+    const f = normalizeFeed({
+      exec: { mode: "dry", bankroll_usd: "50", pnl_usd: "-1.25", trades: 2, wins: 1 },
+      exec_trades: [{ id: 1, mint: "abcdefgh", pnl_usd: "0.40" }],
+    });
+    expect(f.exec?.mode).toBe("dry");
+    expect(f.exec && execBalance(f.exec)).toBeCloseTo(48.75);
+    expect(f.exec_trades[0]?.symbol).toBe("abcdef");
+    expect(normalizeFeed({}).exec).toBeNull();
   });
 });
 
