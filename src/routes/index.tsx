@@ -1,3 +1,4 @@
+import { TestAccount } from "@/components/solbot/test-account";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { MotionConfig } from "framer-motion";
@@ -107,6 +108,7 @@ function Index() {
                     <h2 className="mb-3 text-xl font-bold tracking-tight">Right now</h2>
                     <KpiRow feed={feed} size={size} />
                   </section>
+                  <TestAccount exec={feed.exec} trades={feed.exec_trades} />
                   <div
                     id="live"
                     className="grid scroll-mt-20 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"

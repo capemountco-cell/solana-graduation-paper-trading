@@ -156,6 +156,38 @@ export interface BacktestRow {
   worst: N;
   median_ret_pct: N;
 }
+/** The $50 test account: mirrors one strategy on real Jupiter quotes (dry run) or real swaps (live). */
+export interface ExecAccount {
+  strategy: string | null;
+  mode: "dry" | "live";
+  armed: boolean;
+  last_run: number | null;
+  bankroll_usd: N;
+  size_usd: N;
+  trades: N;
+  wins: N;
+  open: N;
+  failed: N;
+  pnl_usd: N;
+  paper_pnl_same_trades: N;
+  pnl_on_paired: N;
+  avg_buy_impact_pct: N;
+}
+export interface ExecTrade {
+  id: number;
+  symbol: string;
+  mint: string;
+  status: string;
+  buy_ts: N;
+  sell_ts: N;
+  size_usd: N;
+  pnl_usd: N;
+  paper_pnl_usd: N;
+  buy_impact_pct: N;
+  sell_impact_pct: N;
+  exit_reason: string | null;
+}
+
 export interface Feed {
   overview: Overview;
   strategies: Strategy[];
@@ -169,6 +201,8 @@ export interface Feed {
   fails: FailRow[];
   backfill: Backfill;
   backtest: BacktestRow[];
+  exec: ExecAccount | null;
+  exec_trades: ExecTrade[];
 }
 
 // ---------- coercion ----------
@@ -369,7 +403,47 @@ export function normalizeFeed(input: unknown): Feed {
       worst: num(r["worst"]),
       median_ret_pct: num(r["median_ret_pct"]),
     })),
+    exec: d["exec"] ? normalizeExec(rec(d["exec"])) : null,
+    exec_trades: list(d["exec_trades"]).map((t) => ({
+      id: num(t["id"]) ?? 0,
+      symbol: text(t["symbol"], str(t["mint"])?.slice(0, 6) ?? "?"),
+      mint: text(t["mint"], ""),
+      status: text(t["status"], ""),
+      buy_ts: num(t["buy_ts"]),
+      sell_ts: num(t["sell_ts"]),
+      size_usd: num(t["size_usd"]),
+      pnl_usd: num(t["pnl_usd"]),
+      paper_pnl_usd: num(t["paper_pnl_usd"]),
+      buy_impact_pct: num(t["buy_impact_pct"]),
+      sell_impact_pct: num(t["sell_impact_pct"]),
+      exit_reason: str(t["exit_reason"]),
+    })),
   };
+}
+
+function normalizeExec(e: Raw): ExecAccount {
+  return {
+    strategy: str(e["strategy"]),
+    mode: e["mode"] === "live" ? "live" : "dry",
+    armed: bool(e["armed"]) ?? false,
+    last_run: isoToSec(e["last_run"]),
+    bankroll_usd: num(e["bankroll_usd"]),
+    size_usd: num(e["size_usd"]),
+    trades: num(e["trades"]),
+    wins: num(e["wins"]),
+    open: num(e["open"]),
+    failed: num(e["failed"]),
+    pnl_usd: num(e["pnl_usd"]),
+    paper_pnl_same_trades: num(e["paper_pnl_same_trades"]),
+    pnl_on_paired: num(e["pnl_on_paired"]),
+    avg_buy_impact_pct: num(e["avg_buy_impact_pct"]),
+  };
+}
+
+/** Cash now = bankroll + closed results; money in open positions is shown separately. */
+export function execBalance(e: ExecAccount): number | null {
+  if (e.bankroll_usd === null) return null;
+  return e.bankroll_usd + (e.pnl_usd ?? 0);
 }
 
 export const feedQueryOptions = queryOptions({
