@@ -94,7 +94,7 @@ private struct StrategyCard: View {
                 StatTile(label: "Win rate", value: Fmt.share(strategy.winRate))
             }
             HStack {
-                Text("Avg \(Fmt.money(strategy.avgPnl)) a trade")
+                (Text("Avg ") + Text(Fmt.money(strategy.avgPnl)).foregroundColor(Color.tone(strategy.avgPnl)).fontWeight(.semibold) + Text(" a trade"))
                 Spacer()
                 Text("90% range \(Fmt.money(strategy.ciLow)) to \(Fmt.money(strategy.ciHigh))")
             }
@@ -173,8 +173,11 @@ private struct LabCard: View {
                             if requestedAt != nil && !strategy.isLive { Pill(text: "Asked", color: .gain) }
                         }
                         if !expanded {
-                            Text("Avg \(Fmt.pct(strategy.avgPct, digits: 0)) · \(Fmt.int(strategy.trades)) trades · \(Fmt.int(strategy.rugs)) rugs")
-                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            // the average is green when positive, red when negative; the counts stay grey
+                            (Text("Avg ").foregroundColor(.secondary)
+                             + Text(Fmt.pct(strategy.avgPct, digits: 0)).foregroundColor(Color.tone(strategy.avgPct)).fontWeight(.semibold)
+                             + Text(" · \(Fmt.int(strategy.trades)) trades · \(Fmt.int(strategy.rugs)) rugs").foregroundColor(.secondary))
+                                .font(.caption).monospacedDigit()
                         } else if let d = strategy.desc {
                             Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading)
                         }
