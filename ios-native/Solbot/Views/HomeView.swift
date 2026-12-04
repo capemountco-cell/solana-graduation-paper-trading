@@ -5,10 +5,11 @@ import UIKit
 /// Home: real money first (deep-green banking card), practice money below, then recent activity.
 struct HomeView: View {
     @Binding var tab: AppTab
+    var onLab: () -> Void = {}
     @EnvironmentObject private var store: FeedStore
     @State private var showAddFunds = false
 
-    init(tab: Binding<AppTab>) { self._tab = tab }
+    init(tab: Binding<AppTab>, onLab: @escaping () -> Void = {}) { self._tab = tab; self.onLab = onLab }
 
     var body: some View {
         let feed = store.feed ?? .placeholder
@@ -37,7 +38,7 @@ struct HomeView: View {
             .refreshable { await store.refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { tab = .strategies } label: {
+                    Button(action: onLab) {
                         Image(systemName: "flask.fill").foregroundStyle(Theme.mint)
                     }
                     .accessibilityLabel("Open the Lab")
