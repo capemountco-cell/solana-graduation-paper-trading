@@ -5,10 +5,11 @@ import UIKit
 /// Home: real money first (deep-green banking card), practice money below, then recent activity.
 struct HomeView: View {
     @Binding var tab: AppTab
+    var onLab: () -> Void = {}
     @EnvironmentObject private var store: FeedStore
     @State private var showAddFunds = false
 
-    init(tab: Binding<AppTab>) { self._tab = tab }
+    init(tab: Binding<AppTab>, onLab: @escaping () -> Void = {}) { self._tab = tab; self.onLab = onLab }
 
     var body: some View {
         let feed = store.feed ?? .placeholder
@@ -16,9 +17,9 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    LiveHero(live: feed.live, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
+                    LiveHero(live: feed.live, cash: feed.cashout, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
                     VStack(spacing: 22) {
-                        LiveTiles(live: feed.live)
+                        LiveTiles(live: feed.live, cash: feed.cashout)
                             .padding(.top, -52)
                         StatusBanner()
                         PracticeSection(feed: feed)
@@ -37,11 +38,10 @@ struct HomeView: View {
             .refreshable { await store.refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(Theme.mint)
-                        Text("solbot").font(.title3.weight(.bold)).foregroundStyle(Color.white)
+                    Button(action: onLab) {
+                        Image(systemName: "flask.fill").foregroundStyle(Theme.mint)
                     }
-                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Open the Lab")
                 }
                 ToolbarItem(placement: .topBarTrailing) { FreshnessPill(onDark: true) }
             }
@@ -58,6 +58,7 @@ struct HomeView: View {
 
 private struct LiveHero: View {
     var live: LiveAccount?
+    var cash: CashOutCheck?
     var onCashOut: () -> Void
     var onAddFunds: () -> Void
 
@@ -77,6 +78,11 @@ private struct LiveHero: View {
                     .monospacedDigit().foregroundStyle(Color.white)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(subline).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.mint)
+                if setUp, let cash, let sol = cash.solUsd {
+                    Text("SOL \(Fmt.usd(sol)) · \(Fmt.pct(cash.solChange24h)) today")
+                        .font(.caption.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Color.white.opacity(0.75))
+                }
             }
             HStack(spacing: 10) {
                 Button(action: onCashOut) {
@@ -112,6 +118,9 @@ private struct LiveHero: View {
 
     private var subline: String {
         guard let live, live.isSetUp else { return "Add a wallet to trade real money" }
+        if let cash, cash.ready {
+            return "\(Fmt.money(cash.total)) if you cash out now · put in \(Fmt.usd(cash.putIn))"
+        }
         let change: Double? = {
             guard let w = live.walletUsd, let d = live.deposit else { return nil }
             return w - d
@@ -122,14 +131,21 @@ private struct LiveHero: View {
 
 private struct LiveTiles: View {
     var live: LiveAccount?
+    var cash: CashOutCheck?
 
     var body: some View {
         HStack(spacing: 10) {
             tile(label: "Real trades", value: Fmt.int(live?.trades ?? 0),
                  note: (live?.open ?? 0) > 0 ? "\(Fmt.int(live?.open)) open now" : "Next one on the next signal")
             tile(label: "Real P&L", value: Fmt.money(live?.pnl ?? 0), tone: .tone(live?.pnl),
-                 note: "Pauses itself at −$3 a day or −$5 total")
+                 note: stopNote)
         }
+    }
+
+    /// the bot stops real trading when closed trades have lost 40% of the money put in
+    private var stopNote: String {
+        guard let put = cash?.putIn ?? live?.deposit, put > 0 else { return "Pauses itself after a 40% loss" }
+        return "Pauses itself if trading loses 40% (\(Fmt.usd(put * 0.4, digits: 0)))"
     }
 
     private func tile(label: String, value: String, tone: Color = .primary, note: String) -> some View {
@@ -151,52 +167,79 @@ private struct LiveTiles: View {
 
 private struct PracticeSection: View {
     var feed: Feed
+    @AppStorage("practice.expanded") private var expanded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Practice account", pill: "Fake money")
+            Button {
+                withAnimation(.snappy) { expanded.toggle() }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Practice account").font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                    Pill(text: "Fake money")
+                    Spacer()
+                    if !expanded, let paper = feed.paper {
+                        Text(Fmt.money(paper.pnl)).font(.subheadline.weight(.semibold)).monospacedDigit()
+                            .foregroundStyle(Color.tone(paper.pnl))
+                    }
+                    Image(systemName: "chevron.down").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Collapse" : "Expand")
             if let paper = feed.paper {
-                Card {
-                    HStack(alignment: .bottom) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Balance").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                            Text(Fmt.usd(paper.balance)).font(.system(size: 30, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
-                        }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(Fmt.money(paper.pnl)).font(.headline).monospacedDigit().foregroundStyle(Color.tone(paper.pnl))
-                            Text("\(Fmt.pct(paper.returnPct)) since \(Fmt.usd(paper.bankroll, digits: 0))")
-                                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                        }
-                    }
-                    let series = feed.balanceSeries
-                    if series.count > 1 {
-                        Chart {
-                            ForEach(Array(series.enumerated()), id: \.offset) { _, p in
-                                AreaMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
-                                    .foregroundStyle(LinearGradient(colors: [Color.gain.opacity(0.18), .clear],
-                                                                    startPoint: .top, endPoint: .bottom))
-                                    .interpolationMethod(.monotone)
-                                LineMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
-                                    .foregroundStyle(Color.gain)
-                                    .interpolationMethod(.monotone)
-                            }
-                        }
-                        .chartYScale(domain: .automatic(includesZero: false))
-                        .chartXAxis(.hidden)
-                        .chartYAxis(.hidden)
-                        .frame(height: 70)
-                    }
-                    HStack(spacing: 8) {
-                        mini(Fmt.int(paper.trades), "trades")
-                        mini(Fmt.share(paper.winRate), "win rate")
-                        mini(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash, "per trade")
-                    }
-                    Text("Follows \(feed.strategyName(paper.strategy)) on real Jupiter prices. No real money.")
-                        .font(.caption).foregroundStyle(.secondary)
+                if paper.twin { ComparisonCard(paper: paper) }
+                if expanded { details(paper) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func details(_ paper: PaperAccount) -> some View {
+        Card {
+            HStack(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Balance").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    Text(Fmt.usd(paper.balance)).font(.system(size: 30, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(Fmt.money(paper.pnl)).font(.headline).monospacedDigit().foregroundStyle(Color.tone(paper.pnl))
+                    Text("\(Fmt.pct(paper.returnPct)) since \(Fmt.usd(paper.bankroll, digits: 2))")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
+            let series = feed.balanceSeries
+            if series.count > 1 {
+                Chart {
+                    ForEach(Array(series.enumerated()), id: \.offset) { _, p in
+                        AreaMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
+                            .foregroundStyle(LinearGradient(colors: [Color.gain.opacity(0.18), .clear],
+                                                            startPoint: .top, endPoint: .bottom))
+                            .interpolationMethod(.monotone)
+                        LineMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
+                            .foregroundStyle(Color.gain)
+                            .interpolationMethod(.monotone)
+                    }
+                }
+                .chartYScale(domain: .automatic(includesZero: false))
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .frame(height: 70)
+            }
+            HStack(spacing: 8) {
+                mini(Fmt.int(paper.trades), "trades")
+                mini(Fmt.share(paper.winRate), "win rate")
+                mini(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash, "per trade")
+            }
+            Text(paper.twin
+                 ? "Same money you put in, same rules as real money (\(feed.strategyName(paper.strategy))), on real Jupiter prices. No real money."
+                 : "Follows \(feed.strategyName(paper.strategy)) on real Jupiter prices. No real money.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -204,6 +247,33 @@ private struct PracticeSection: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value).font(.headline).monospacedDigit()
             Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Real money vs its practice twin over the same period (same starting money, same rules): the gap is what real
+/// trading costs (slower fills, fees, price impact).
+private struct ComparisonCard: View {
+    var paper: PaperAccount
+
+    var body: some View {
+        Card {
+            HStack(spacing: 10) {
+                side("Real money", paper.livePnlSince, paper.liveTradesSince, tint: Theme.brand)
+                Divider()
+                side("Practice twin", paper.pnl, paper.trades, tint: .secondary)
+            }
+            Text("Same money and rules since \(Fmt.clock(paper.since)). The gap is what real trading costs: slower fills, fees, price impact.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func side(_ label: String, _ pnl: Double?, _ trades: Double?, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption.weight(.semibold)).foregroundStyle(tint)
+            Text(Fmt.money(pnl ?? 0)).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(Color.tone(pnl))
+            Text("\(Fmt.int(trades ?? 0)) trades").font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -285,7 +355,7 @@ private struct ActivityPreview: View {
     var onSeeAll: () -> Void
 
     var body: some View {
-        let rows = Array((feed.liveTrades.map { ($0, true) } + feed.paperTrades.map { ($0, false) }).prefix(6))
+        let rows = Array((feed.shownLiveTrades.map { ($0, true) } + feed.shownPaperTrades.map { ($0, false) }).prefix(6))
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 SectionHeader(title: "Activity")
@@ -324,8 +394,8 @@ private struct AddFundsSheet: View {
                     Card(title: "Good to know") {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Send SOL only, on the Solana network.", systemImage: "checkmark.circle")
-                            Label("Keep the wallet under $200: the bot pauses above that.", systemImage: "shield")
-                            Label("Tell Claude the new total you put in, so profit stays accurate.", systemImage: "bubble.left")
+                            Label("Deposits are picked up automatically within a minute, so profit stays accurate.", systemImage: "arrow.down.circle")
+                            Label("Trades grow with the balance: each one uses 10% of it.", systemImage: "chart.line.uptrend.xyaxis")
                         }
                         .font(.subheadline)
                     }

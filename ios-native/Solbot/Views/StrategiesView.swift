@@ -8,7 +8,7 @@ struct StrategiesView: View {
 
     var body: some View {
         Screen(title: "Lab") { feed in
-            HowItLearnsCard()
+            FoldSection(title: "How the bot learns", key: "lab.fold.learn") { HowItLearnsCard() }
             if let overall = feed.labOverall {
                 Card(title: "In plain English", subtitle: "Updated hourly from the numbers below") {
                     Text(overall).font(.subheadline)
@@ -18,8 +18,10 @@ struct StrategiesView: View {
             ForEach(feed.lab) { s in
                 LabCard(strategy: s, live: live, note: feed.labNotes[s.id])
             }
-            RiskScoreCard(buckets: feed.risk, skipAt: feed.riskSkipAt)
-            TimeLimitCard(rows: feed.holdTest, current: feed.holdCurrentMin, after: feed.after)
+            FoldSection(title: "Rug risk score", key: "lab.fold.risk") { RiskScoreCard(buckets: feed.risk, skipAt: feed.riskSkipAt) }
+            FoldSection(title: "Time limit test", key: "lab.fold.time") {
+                TimeLimitCard(rows: feed.holdTest, current: feed.holdCurrentMin, after: feed.after)
+            }
             DisclosureGroup("Older research strategies") {
                 VStack(spacing: 12) {
                     let running = feed.strategies.filter { $0.active }
@@ -39,6 +41,38 @@ struct StrategiesView: View {
             }
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 4)
+        }
+    }
+}
+
+/// A Lab card that folds to a one-line row; open/closed is remembered on this phone.
+private struct FoldSection<Content: View>: View {
+    var title: String
+    @AppStorage private var open: Bool
+    @ViewBuilder var content: Content
+
+    init(title: String, key: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self._open = AppStorage(wrappedValue: false, key)
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Button { withAnimation(.snappy) { open.toggle() } } label: {
+                HStack {
+                    Text(title).font(.headline)
+                    Spacer()
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .padding(open ? EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4) : EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(open ? Color.clear : Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if open { content }
         }
     }
 }
@@ -94,8 +128,26 @@ private struct LabCard: View {
     var live: LabStrategy?
     var note: String?
     @State private var copied = false
+    @State private var expanded: Bool
+    /// strategy id -> when the go-live request was sent (kept on this phone, so the button stays green)
+    @AppStorage("lab.requested") private var requestedRaw = "{}"
+
+    private var requestedAt: Date? {
+        guard let d = try? JSONDecoder().decode([String: Double].self, from: Data(requestedRaw.utf8)), let t = d[strategy.id] else { return nil }
+        return Date(timeIntervalSince1970: t)
+    }
+    private func markRequested() {
+        var d = (try? JSONDecoder().decode([String: Double].self, from: Data(requestedRaw.utf8))) ?? [:]
+        d[strategy.id] = Date().timeIntervalSince1970
+        if let data = try? JSONEncoder().encode(d), let str = String(data: data, encoding: .utf8) { requestedRaw = str }
+    }
 
     private static let minTrades = 30
+
+    init(strategy: LabStrategy, live: LabStrategy?, note: String?) {
+        self.strategy = strategy; self.live = live; self.note = note
+        _expanded = State(initialValue: strategy.isLive) // the live strategy starts open, the paper tests folded
+    }
 
     /// nil = ready; otherwise what is still missing
     private var missing: [String] {
@@ -112,20 +164,42 @@ private struct LabCard: View {
 
     var body: some View {
         Card {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Circle().fill(StrategyColor.of(strategy.id)).frame(width: 10, height: 10)
-                        Text(strategy.name).font(.headline)
+            Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            Circle().fill(StrategyColor.of(strategy.id)).frame(width: 10, height: 10)
+                            Text(strategy.name).font(.headline).multilineTextAlignment(.leading)
+                        }
+                        HStack(spacing: 6) {
+                            if strategy.isLive { Pill(text: "Real money", color: .gain) }
+                            else if missing.isEmpty { Pill(text: "Ready", color: .gain) }
+                            else { Pill(text: "Paper test") }
+                            if requestedAt != nil && !strategy.isLive { Pill(text: "Asked", color: .gain) }
+                        }
+                        if !expanded {
+                            Text("Avg \(Fmt.pct(strategy.avgPct, digits: 0)) · \(Fmt.int(strategy.trades)) trades · \(Fmt.int(strategy.rugs)) rugs")
+                                .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        } else if let d = strategy.desc {
+                            Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading)
+                        }
                     }
-                    if strategy.isLive { Pill(text: "Real money", color: .gain) }
-                    else if missing.isEmpty { Pill(text: "Ready", color: .gain) }
-                    else { Pill(text: "Paper test") }
-                    if let d = strategy.desc { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
+                    Spacer(minLength: 8)
+                    TradesRing(trades: Int(strategy.trades ?? 0), goal: Self.minTrades)
+                        .scaleEffect(expanded ? 1 : 0.8)
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(expanded ? 180 : 0)).padding(.top, 4)
                 }
-                Spacer(minLength: 8)
-                TradesRing(trades: Int(strategy.trades ?? 0), goal: Self.minTrades)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Collapse" : "Expand")
+            if expanded { details }
+        }
+    }
+
+    @ViewBuilder
+    private var details: some View {
             HStack(spacing: 8) {
                 StatTile(label: "Avg per trade", value: Fmt.pct(strategy.avgPct, digits: 0), tone: .tone(strategy.avgPct))
                 StatTile(label: "Trades", value: Fmt.int(strategy.trades), note: strategy.openNow.map { $0 > 0 ? "\(Fmt.int($0)) open" : nil } ?? nil)
@@ -150,21 +224,24 @@ private struct LabCard: View {
                 Button {
                     UIPasteboard.general.string = prompt
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    withAnimation { copied = true }
+                    withAnimation { copied = true; markRequested() }
                     if let url = URL(string: "claude://") { UIApplication.shared.open(url) }
                     Task { try? await Task.sleep(nanoseconds: 2_500_000_000); withAnimation { copied = false } }
                 } label: {
-                    Label(copied ? "Copied. Paste it to Claude" : (missing.isEmpty ? "Go live" : "Ask Claude to go live"),
-                          systemImage: copied ? "checkmark" : "paperplane.fill")
+                    Label(copied ? "Copied. Paste it to Claude"
+                          : requestedAt.map { "Asked Claude · \(Fmt.clock($0))" } ?? (missing.isEmpty ? "Go live" : "Ask Claude to go live"),
+                          systemImage: copied || requestedAt != nil ? "checkmark.circle.fill" : "paperplane.fill")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
-                        .foregroundStyle(copied ? Color.gain : Color.white)
-                        .background(copied ? Color.gain.opacity(0.15) : (missing.isEmpty ? Theme.brand : Color.gray), in: Capsule())
+                        .foregroundStyle(Color.white)
+                        .background(copied || requestedAt != nil ? Color.gain : (missing.isEmpty ? Theme.brand : Color.gray), in: Capsule())
                 }
                 .buttonStyle(.plain)
+                if requestedAt != nil && !copied {
+                    Text("Request sent. Tap again to copy it once more.").font(.caption2).foregroundStyle(.secondary)
+                }
             }
-        }
     }
 
     /// The message the user pastes to Claude. Contains the numbers so Claude can double-check before switching.
@@ -176,7 +253,7 @@ private struct LabCard: View {
             p += "Live now: \"\(l.name)\" (\(l.id)), \(Fmt.int(l.trades)) trades, avg \(Fmt.pct(l.avgPct, digits: 0)). "
         }
         p += missing.isEmpty ? "The app says it's ready. " : "The app says it's not proven yet (\(missing.joined(separator: ", "))); tell me the risk before switching. "
-        p += "Keep every current limit (20% of the wallet per trade, max 2 open, 40% loss stop, 45-minute limit, rug-score and don't-chase skips)."
+        p += "Keep every current limit (trade size, open trades that scale with the balance, 40% loss stop, 45-minute limit, rug-score and don't-chase skips)."
         return p
     }
 }

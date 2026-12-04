@@ -9,9 +9,9 @@ struct ActivityView: View {
     var body: some View {
         Screen(title: "Activity") { feed in
             AlertsCard()
-            TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.liveTrades, real: true,
+            TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.shownLiveTrades, real: true,
                        empty: feed.live?.isSetUp == true ? "No real trades yet. The bot buys on the next signal." : "Real trading isn't set up.")
-            TradesCard(title: "Practice account", subtitle: "Fake money, real Jupiter prices", trades: feed.paperTrades, real: false,
+            TradesCard(title: "Practice account", subtitle: "Fake money, real Jupiter prices", trades: feed.shownPaperTrades, real: false,
                        empty: "No practice trades yet.")
             OpenPositionsCard(feed: feed)
             MoversCard(movers: feed.movers)
@@ -128,8 +128,9 @@ private struct BotHealthCard: View {
     }
 }
 
-/// Trade alert settings: real-money buys and sells always alert; practice trades optionally.
+/// Trade alert settings: real-money alerts on by default, practice-trade alerts off by default.
 private struct AlertsCard: View {
+    @AppStorage(Notifier.realKey) private var real = true
     @AppStorage(Notifier.practiceKey) private var practice = false
     @State private var allowed: Bool?
 
@@ -144,9 +145,18 @@ private struct AlertsCard: View {
                     }.font(.subheadline.weight(.semibold))
                 }
             }
-            Label("Real money: every buy, sell, failed buy and pause", systemImage: "bell.badge.fill")
-                .font(.subheadline)
-            Toggle("Also practice trades", isOn: $practice).font(.subheadline)
+            Toggle(isOn: $real) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Real money").font(.subheadline)
+                    Text("Every buy, sell, stuck sale and pause").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Toggle(isOn: $practice) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Practice trades").font(.subheadline)
+                    Text("Fake-money buys and sells").font(.caption).foregroundStyle(.secondary)
+                }
+            }
             Text("Instant while the app is open. When it's closed, iOS checks in the background on its own schedule (usually every 15–60 minutes), so an alert can arrive late.")
                 .font(.caption).foregroundStyle(.secondary)
         }

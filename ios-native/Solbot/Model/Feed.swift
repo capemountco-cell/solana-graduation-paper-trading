@@ -22,6 +22,37 @@ struct Feed {
     /// plain-English summaries of the Lab (written hourly by an AI model from the numbers)
     var labOverall: String? = nil
     var labNotes: [String: String] = [:]
+    /// cash-out check: SOL price now, money put in, and the result split into trading vs SOL's price
+    var cashout: CashOutCheck? = nil
+}
+
+/// "Cash out now?" numbers (real-money wallet). Money put in = the wallet's SOL when the bot started (at that day's
+/// price) plus later deposits, minus withdrawals. The result splits into what trading did and what SOL's price did.
+struct CashOutCheck {
+    var solUsd: Double?
+    var solChange24h: Double?
+    var solHigh24h: Double?
+    var solLow24h: Double?
+    var start: Date?
+    var putIn: Double?
+    var putInSol: Double?
+    var deposits: Double?
+    var worth: Double?
+    var openUsd: Double?
+    var openTrades: Double?
+    var total: Double?
+    var trading: Double?
+    var solEffect: Double?
+    var breakevenSol: Double?
+    var avgInSol: Double?
+
+    var ready: Bool { (putIn ?? 0) > 0 && worth != nil && solUsd != nil }
+    /// profit above what was put in (never negative): what can be taken out while the original money keeps trading
+    var profitUsd: Double? { total.map { max(0, $0) } }
+    var profitSol: Double? {
+        guard let p = profitUsd, let s = solUsd, s > 0 else { return nil }
+        return p / s
+    }
 }
 
 /// A running strategy in the Lab: paper results since Dec 3 (rugs count as -100%), split into an older and a newer half.
@@ -89,6 +120,11 @@ struct PaperAccount {
     var lastRun: Date?
     var paperSameTrades: Double?
     var realSameTrades: Double?
+    /// twin of real money: same starting money (and deposits) and rules, counting only trades since `since`
+    var twin: Bool = false
+    var since: Date? = nil
+    var liveTradesSince: Double? = nil
+    var livePnlSince: Double? = nil
 
     var balance: Double? { bankroll.map { $0 + (pnl ?? 0) } }
     var winRate: Double? {
@@ -337,7 +373,15 @@ enum FeedParse {
                                    firstHalfPct: num(r["first_half_pct"]), secondHalfPct: num(r["second_half_pct"]), openNow: num(r["open_now"]))
             },
             labOverall: str(obj(root["lab_explain"])?["overall"] ?? nil),
-            labNotes: (obj(obj(root["lab_explain"])?["strategies"]) ?? [:]).compactMapValues { str($0) }
+            labNotes: (obj(obj(root["lab_explain"])?["strategies"]) ?? [:]).compactMapValues { str($0) },
+            cashout: obj(root["cashout"]).map { c in
+                CashOutCheck(solUsd: num(c["sol_usd"]), solChange24h: num(c["sol_chg24_pct"]), solHigh24h: num(c["sol_high24"]),
+                             solLow24h: num(c["sol_low24"]), start: date(c["start_ts"]), putIn: num(c["put_usd"]),
+                             putInSol: num(c["put_sol"]), deposits: num(c["deposits"]), worth: num(c["worth_usd"]),
+                             openUsd: num(c["open_usd"]), openTrades: num(c["open_trades"]), total: num(c["total_usd"]),
+                             trading: num(c["trading_usd"]), solEffect: num(c["sol_effect_usd"]),
+                             breakevenSol: num(c["breakeven_sol_usd"]), avgInSol: num(c["avg_in_sol_usd"]))
+            }
         )
     }
 
@@ -353,7 +397,11 @@ enum FeedParse {
             maxOpen: num(e["max_open"]),
             lastRun: date(e["last_run"]),
             paperSameTrades: num(e["paper_pnl_same_trades"]),
-            realSameTrades: num(e["pnl_on_paired"])
+            realSameTrades: num(e["pnl_on_paired"]),
+            twin: bool(e["twin"]) ?? false,
+            since: date(e["since_ts"]),
+            liveTradesSince: num(e["live_trades_since"]),
+            livePnlSince: num(e["live_pnl_since"])
         )
     }
 
@@ -393,6 +441,12 @@ enum FeedParse {
 }
 
 extension Feed {
+    /// Trades shown in lists: buys that never went through (failed) or were skipped move no money, so they are hidden.
+    /// "stuck" (bought but can't sell) stays visible.
+    static let hiddenStatuses: Set<String> = ["failed", "skipped"]
+    var shownLiveTrades: [ExecTrade] { liveTrades.filter { !Feed.hiddenStatuses.contains($0.status) } }
+    var shownPaperTrades: [ExecTrade] { paperTrades.filter { !Feed.hiddenStatuses.contains($0.status) } }
+
     /// Strategy display name from the feed, falling back to the id.
     func strategyName(_ id: String?) -> String {
         guard let id else { return "—" }

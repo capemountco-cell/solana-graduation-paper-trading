@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class FeedStore: ObservableObject {
     static let feedURL = URL(string: "https://qxicmbqqyedtggaowvrr.supabase.co/functions/v1/solbot-api?lite=1")!
-    static let pollSeconds: UInt64 = 10
+    static let pollSeconds: UInt64 = 5
 
     @Published private(set) var feed: Feed?
     @Published private(set) var lastUpdated: Date?
