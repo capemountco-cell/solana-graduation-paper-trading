@@ -37,11 +37,10 @@ struct HomeView: View {
             .refreshable { await store.refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chart.line.uptrend.xyaxis").foregroundStyle(Theme.mint)
-                        Text("solbot").font(.title3.weight(.bold)).foregroundStyle(Color.white)
+                    Button { tab = .strategies } label: {
+                        Image(systemName: "flask.fill").foregroundStyle(Theme.mint)
                     }
-                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Open the Lab")
                 }
                 ToolbarItem(placement: .topBarTrailing) { FreshnessPill(onDark: true) }
             }
