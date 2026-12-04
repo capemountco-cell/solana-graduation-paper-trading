@@ -119,6 +119,8 @@ enum Theme {
     static let brand = Color(red: 0.059, green: 0.239, blue: 0.180)      // #0F3D2E
     static let brandHi = Color(red: 0.078, green: 0.353, blue: 0.259)    // #145A42
     static let mint = Color(red: 0.498, green: 0.878, blue: 0.682)       // #7FE0AE (on dark green)
+    static let night = Color(red: 0.067, green: 0.071, blue: 0.078)     // #111214: Home header while not in profit
+    static let lossOnDark = Color(red: 1.0, green: 0.478, blue: 0.431)   // #FF7A6E: losses on the dark header
     static let ground = Color(.systemGroupedBackground)
     static let card = Color(.secondarySystemGroupedBackground)
     static let chip = Color(.tertiarySystemGroupedBackground)
