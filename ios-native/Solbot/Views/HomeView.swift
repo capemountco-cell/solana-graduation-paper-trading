@@ -34,7 +34,10 @@ struct HomeView: View {
                 .redacted(reason: loading ? .placeholder : [])
                 .allowsHitTesting(!loading)
             }
-            .background(Theme.ground.ignoresSafeArea())
+            // header colour runs up behind the status bar (and shows when pulling to refresh); page colour below
+            .background {
+                VStack(spacing: 0) { header.frame(height: 420); Theme.ground }.ignoresSafeArea()
+            }
             .refreshable { await store.userRefresh() }
             .toolbar {
                 if store.stale { ToolbarItem(placement: .topBarTrailing) { FreshnessPill(onDark: true) } }
