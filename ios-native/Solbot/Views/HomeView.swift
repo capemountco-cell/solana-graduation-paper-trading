@@ -227,6 +227,9 @@ struct ActivityRow: View {
                     RiskBadge(score: trade.risk, flags: trade.riskList)
                 }
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let after = afterText {
+                    Text(after).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
@@ -248,6 +251,15 @@ struct ActivityRow: View {
     private var chip: Color {
         if trade.isOpen { return Theme.chip }
         return (trade.pnl ?? 0) >= 0 ? Color.gain.opacity(0.14) : Color.loss.opacity(0.14)
+    }
+
+    /// "After sale: peaked +184% · 1h later −95%" (where the price went once the bot sold)
+    private var afterText: String? {
+        guard trade.status == "closed" else { return nil }
+        var parts: [String] = []
+        if let p = trade.afterPeakPct { parts.append("peaked \(Fmt.pct(p, digits: 0))") }
+        if let h = trade.after1hPct { parts.append("1h later \(Fmt.pct(h, digits: 0))") }
+        return parts.isEmpty ? nil : "After sale: " + parts.joined(separator: " · ")
     }
 
     private var detail: String {
