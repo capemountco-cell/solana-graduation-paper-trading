@@ -20,7 +20,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    LiveHero(live: feed.live, cash: feed.cashout, up: up, header: header, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
+                    LiveHero(live: feed.live, cash: feed.cashout, up: up, header: header, catchingUp: store.catchingUp, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
                     VStack(spacing: 22) {
                         LiveTiles(live: feed.live, cash: feed.cashout, trades: feed.shownLiveTrades)
                             .padding(.top, -52)
@@ -68,6 +68,7 @@ private struct LiveHero: View {
     var cash: CashOutCheck?
     var up = true
     var header: Color = Theme.brand
+    var catchingUp = false
     var onCashOut: () -> Void
     var onAddFunds: () -> Void
     @State var copied = false  // not private: keeps the memberwise init visible
@@ -89,9 +90,15 @@ private struct LiveHero: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(subline).font(.subheadline.weight(.semibold)).foregroundStyle(up ? Theme.mint : Theme.lossOnDark)
                 if setUp, let cash, let sol = cash.solUsd {
-                    Text("SOL \(Fmt.usd(sol)) · \(Fmt.pct(cash.solChange24h)) today")
-                        .font(.caption.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(Color.white.opacity(0.75))
+                    HStack(spacing: 6) {
+                        Text("SOL \(Fmt.usd(sol)) · \(Fmt.pct(cash.solChange24h)) today")
+                        if catchingUp {
+                            ProgressView().controlSize(.mini).tint(Color.white.opacity(0.75))
+                            Text("Updating…")
+                        }
+                    }
+                    .font(.caption.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(Color.white.opacity(0.75))
                 }
             }
             HStack(spacing: 10) {
