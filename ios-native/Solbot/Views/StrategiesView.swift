@@ -94,6 +94,18 @@ private struct LabCard: View {
     var live: LabStrategy?
     var note: String?
     @State private var copied = false
+    /// strategy id -> when the go-live request was sent (kept on this phone, so the button stays green)
+    @AppStorage("lab.requested") private var requestedRaw = "{}"
+
+    private var requestedAt: Date? {
+        guard let d = try? JSONDecoder().decode([String: Double].self, from: Data(requestedRaw.utf8)), let t = d[strategy.id] else { return nil }
+        return Date(timeIntervalSince1970: t)
+    }
+    private func markRequested() {
+        var d = (try? JSONDecoder().decode([String: Double].self, from: Data(requestedRaw.utf8))) ?? [:]
+        d[strategy.id] = Date().timeIntervalSince1970
+        if let data = try? JSONEncoder().encode(d), let str = String(data: data, encoding: .utf8) { requestedRaw = str }
+    }
 
     private static let minTrades = 30
 
@@ -150,19 +162,23 @@ private struct LabCard: View {
                 Button {
                     UIPasteboard.general.string = prompt
                     UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    withAnimation { copied = true }
+                    withAnimation { copied = true; markRequested() }
                     if let url = URL(string: "claude://") { UIApplication.shared.open(url) }
                     Task { try? await Task.sleep(nanoseconds: 2_500_000_000); withAnimation { copied = false } }
                 } label: {
-                    Label(copied ? "Copied. Paste it to Claude" : (missing.isEmpty ? "Go live" : "Ask Claude to go live"),
-                          systemImage: copied ? "checkmark" : "paperplane.fill")
+                    Label(copied ? "Copied. Paste it to Claude"
+                          : requestedAt.map { "Asked Claude · \(Fmt.clock($0))" } ?? (missing.isEmpty ? "Go live" : "Ask Claude to go live"),
+                          systemImage: copied || requestedAt != nil ? "checkmark.circle.fill" : "paperplane.fill")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
-                        .foregroundStyle(copied ? Color.gain : Color.white)
-                        .background(copied ? Color.gain.opacity(0.15) : (missing.isEmpty ? Theme.brand : Color.gray), in: Capsule())
+                        .foregroundStyle(Color.white)
+                        .background(copied || requestedAt != nil ? Color.gain : (missing.isEmpty ? Theme.brand : Color.gray), in: Capsule())
                 }
                 .buttonStyle(.plain)
+                if requestedAt != nil && !copied {
+                    Text("Request sent. Tap again to copy it once more.").font(.caption2).foregroundStyle(.secondary)
+                }
             }
         }
     }
