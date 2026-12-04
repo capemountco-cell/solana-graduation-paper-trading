@@ -19,7 +19,7 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     LiveHero(live: feed.live, cash: feed.cashout, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
                     VStack(spacing: 22) {
-                        LiveTiles(live: feed.live)
+                        LiveTiles(live: feed.live, cash: feed.cashout)
                             .padding(.top, -52)
                         StatusBanner()
                         PracticeSection(feed: feed)
@@ -131,14 +131,21 @@ private struct LiveHero: View {
 
 private struct LiveTiles: View {
     var live: LiveAccount?
+    var cash: CashOutCheck?
 
     var body: some View {
         HStack(spacing: 10) {
             tile(label: "Real trades", value: Fmt.int(live?.trades ?? 0),
                  note: (live?.open ?? 0) > 0 ? "\(Fmt.int(live?.open)) open now" : "Next one on the next signal")
             tile(label: "Real P&L", value: Fmt.money(live?.pnl ?? 0), tone: .tone(live?.pnl),
-                 note: "Pauses itself at −$3 a day or −$5 total")
+                 note: stopNote)
         }
+    }
+
+    /// the bot stops real trading when closed trades have lost 40% of the money put in
+    private var stopNote: String {
+        guard let put = cash?.putIn ?? live?.deposit, put > 0 else { return "Pauses itself after a 40% loss" }
+        return "Pauses itself if trading loses 40% (\(Fmt.usd(put * 0.4, digits: 0)))"
     }
 
     private func tile(label: String, value: String, tone: Color = .primary, note: String) -> some View {

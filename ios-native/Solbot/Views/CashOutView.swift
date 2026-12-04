@@ -66,7 +66,7 @@ private struct CashNowCard: View {
 
     var body: some View {
         let total = cash.total ?? 0
-        Card(title: "Cash out now?", subtitle: "Live: SOL's price and your wallet, updated every 10 seconds") {
+        Card(title: "Cash out now?", subtitle: "Live: SOL's price and your wallet, updated every 5 seconds") {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("SOL now").font(.caption.weight(.medium)).foregroundStyle(.secondary)
