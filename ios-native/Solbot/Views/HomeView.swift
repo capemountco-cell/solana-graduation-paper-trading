@@ -333,8 +333,8 @@ private struct AddFundsSheet: View {
                     Card(title: "Good to know") {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("Send SOL only, on the Solana network.", systemImage: "checkmark.circle")
-                            Label("Keep the wallet under $200: the bot pauses above that.", systemImage: "shield")
-                            Label("Tell Claude the new total you put in, so profit stays accurate.", systemImage: "bubble.left")
+                            Label("Deposits are picked up automatically within a minute, so profit stays accurate.", systemImage: "arrow.down.circle")
+                            Label("Trades grow with the balance: each one uses 10% of it.", systemImage: "chart.line.uptrend.xyaxis")
                         }
                         .font(.subheadline)
                     }
