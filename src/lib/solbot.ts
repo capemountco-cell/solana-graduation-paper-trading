@@ -156,7 +156,7 @@ export interface BacktestRow {
   worst: N;
   median_ret_pct: N;
 }
-/** The $50 test account: mirrors one strategy on real Jupiter quotes (dry run) or real swaps (live). */
+/** The fake-money test account: mirrors one strategy on real Jupiter quotes. */
 export interface ExecAccount {
   strategy: string | null;
   mode: "dry" | "live";
@@ -172,6 +172,23 @@ export interface ExecAccount {
   paper_pnl_same_trades: N;
   pnl_on_paired: N;
   avg_buy_impact_pct: N;
+  /** share of the balance each trade uses (0.2 = 20%); null when the account trades a fixed size */
+  size_pct: N;
+  max_open: N;
+}
+/** The live account (real money, off until armed): the wallet's public address and on-chain value, never keys. */
+export interface LiveAccount {
+  armed: boolean;
+  last_run: number | null;
+  deposit_usd: N;
+  wallet_usd: N;
+  wallet_address: string | null;
+  sol_usd: N;
+  trades: N;
+  wins: N;
+  open: N;
+  failed: N;
+  pnl_usd: N;
 }
 export interface ExecTrade {
   id: number;
@@ -203,6 +220,8 @@ export interface Feed {
   backtest: BacktestRow[];
   exec: ExecAccount | null;
   exec_trades: ExecTrade[];
+  exec_live: LiveAccount | null;
+  exec_live_trades: ExecTrade[];
 }
 
 // ---------- coercion ----------
@@ -404,21 +423,50 @@ export function normalizeFeed(input: unknown): Feed {
       median_ret_pct: num(r["median_ret_pct"]),
     })),
     exec: d["exec"] ? normalizeExec(rec(d["exec"])) : null,
-    exec_trades: list(d["exec_trades"]).map((t) => ({
-      id: num(t["id"]) ?? 0,
-      symbol: text(t["symbol"], str(t["mint"])?.slice(0, 6) ?? "?"),
-      mint: text(t["mint"], ""),
-      status: text(t["status"], ""),
-      buy_ts: num(t["buy_ts"]),
-      sell_ts: num(t["sell_ts"]),
-      size_usd: num(t["size_usd"]),
-      pnl_usd: num(t["pnl_usd"]),
-      paper_pnl_usd: num(t["paper_pnl_usd"]),
-      buy_impact_pct: num(t["buy_impact_pct"]),
-      sell_impact_pct: num(t["sell_impact_pct"]),
-      exit_reason: str(t["exit_reason"]),
-    })),
+    exec_trades: list(d["exec_trades"]).map(normalizeExecTrade),
+    exec_live: d["exec_live"] ? normalizeLive(rec(d["exec_live"])) : null,
+    exec_live_trades: list(d["exec_live_trades"]).map(normalizeExecTrade),
   };
+}
+
+function normalizeExecTrade(t: Raw): ExecTrade {
+  return {
+    id: num(t["id"]) ?? 0,
+    symbol: text(t["symbol"], str(t["mint"])?.slice(0, 6) ?? "?"),
+    mint: text(t["mint"], ""),
+    status: text(t["status"], ""),
+    buy_ts: num(t["buy_ts"]),
+    sell_ts: num(t["sell_ts"]),
+    size_usd: num(t["size_usd"]),
+    pnl_usd: num(t["pnl_usd"]),
+    paper_pnl_usd: num(t["paper_pnl_usd"]),
+    buy_impact_pct: num(t["buy_impact_pct"]),
+    sell_impact_pct: num(t["sell_impact_pct"]),
+    exit_reason: str(t["exit_reason"]),
+  };
+}
+
+function normalizeLive(e: Raw): LiveAccount {
+  return {
+    armed: bool(e["armed"]) ?? false,
+    last_run: isoToSec(e["last_run"]),
+    deposit_usd: num(e["deposit_usd"]),
+    wallet_usd: num(e["wallet_usd"]),
+    wallet_address: str(e["wallet_address"]),
+    sol_usd: num(e["sol_usd"]),
+    trades: num(e["trades"]),
+    wins: num(e["wins"]),
+    open: num(e["open"]),
+    failed: num(e["failed"]),
+    pnl_usd: num(e["pnl_usd"]),
+  };
+}
+
+/** Profit above the deposit that can be sent out of the live wallet (never negative), in dollars and SOL. */
+export function withdrawable(e: LiveAccount): { usd: number; sol: number | null } | null {
+  if (e.wallet_usd === null || e.deposit_usd === null) return null;
+  const usd = Math.max(0, e.wallet_usd - e.deposit_usd);
+  return { usd, sol: e.sol_usd ? usd / e.sol_usd : null };
 }
 
 function normalizeExec(e: Raw): ExecAccount {
@@ -437,6 +485,8 @@ function normalizeExec(e: Raw): ExecAccount {
     paper_pnl_same_trades: num(e["paper_pnl_same_trades"]),
     pnl_on_paired: num(e["pnl_on_paired"]),
     avg_buy_impact_pct: num(e["avg_buy_impact_pct"]),
+    size_pct: num(e["size_pct"]),
+    max_open: num(e["max_open"]),
   };
 }
 
@@ -677,6 +727,11 @@ export function fmtShare(v: number | null, digits = 1): string {
 }
 export function fmtInt(v: number | null): string {
   return v === null ? DASH : Math.round(v).toLocaleString("en-US");
+}
+/** SOL amount for a send field: rounded down to 4 decimals (never more than you have), zeros trimmed. */
+export function fmtSol(v: number | null): string {
+  if (v === null || v < 0) return DASH;
+  return (Math.floor(v * 1e4) / 1e4).toFixed(4).replace(/\.?0+$/, "");
 }
 /** Unsigned dollars: $15,070 or $72.58 */
 export function fmtUsd(v: number | null, digits = 0): string {

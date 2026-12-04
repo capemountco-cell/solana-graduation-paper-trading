@@ -12,10 +12,12 @@ import {
   fmtMinutes,
   fmtMoney,
   fmtPct,
+  fmtSol,
   normalizeFeed,
   num,
   pickBacktests,
   verdict,
+  withdrawable,
   type BacktestRow,
 } from "@/lib/solbot";
 
@@ -168,6 +170,35 @@ describe("sliceRange", () => {
   });
   it("keeps the last point when nothing falls inside the window", () => {
     expect(sliceRange(pts, 5, 100).map((p) => p.ts)).toEqual([40]);
+  });
+});
+
+describe("live account / cash out", () => {
+  it("parses the live block and computes profit above the deposit in dollars and SOL", () => {
+    const f = normalizeFeed({
+      exec_live: {
+        armed: true,
+        deposit_usd: "10",
+        wallet_usd: "13.5",
+        wallet_address: "AbC123",
+        sol_usd: "70",
+      },
+    });
+    const out = f.exec_live && withdrawable(f.exec_live);
+    expect(out?.usd).toBeCloseTo(3.5);
+    expect(out?.sol).toBeCloseTo(0.05);
+    expect(f.exec_live?.wallet_address).toBe("AbC123");
+    expect(normalizeFeed({}).exec_live).toBeNull();
+  });
+  it("never offers to withdraw more than the profit", () => {
+    const f = normalizeFeed({ exec_live: { deposit_usd: 10, wallet_usd: 8, sol_usd: 70 } });
+    expect(f.exec_live && withdrawable(f.exec_live)?.usd).toBe(0);
+  });
+  it("rounds SOL amounts down to 4 decimals and trims zeros", () => {
+    expect(fmtSol(0.123456)).toBe("0.1234");
+    expect(fmtSol(0.5)).toBe("0.5");
+    expect(fmtSol(2)).toBe("2");
+    expect(fmtSol(null)).toBe("—");
   });
 });
 
