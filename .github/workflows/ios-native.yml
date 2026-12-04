@@ -23,7 +23,10 @@ jobs:
           xcodebuild -project Solbot.xcodeproj -target Solbot -configuration Release -sdk iphoneos \
             SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Release-iphoneos/Solbot.app || { grep -E "error:" -A3 build.log | head -80; exit 1; }
+          # fail on any compile error: an empty Solbot.app folder can exist even when the build failed
+          if grep -q "BUILD FAILED" build.log || [ ! -f build/Release-iphoneos/Solbot.app/Solbot ]; then
+            grep -E "error:" -A3 build.log | head -80; exit 1
+          fi
       - name: Package IPA
         working-directory: ios-native
         run: |

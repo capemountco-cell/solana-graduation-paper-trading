@@ -9,9 +9,14 @@ struct StrategiesView: View {
     var body: some View {
         Screen(title: "Lab") { feed in
             HowItLearnsCard()
+            if let overall = feed.labOverall {
+                Card(title: "In plain English", subtitle: "Updated hourly from the numbers below") {
+                    Text(overall).font(.subheadline)
+                }
+            }
             let live = feed.lab.first { $0.isLive }
             ForEach(feed.lab) { s in
-                LabCard(strategy: s, live: live)
+                LabCard(strategy: s, live: live, note: feed.labNotes[s.id])
             }
             RiskScoreCard(buckets: feed.risk, skipAt: feed.riskSkipAt)
             TimeLimitCard(rows: feed.holdTest, current: feed.holdCurrentMin, after: feed.after)
@@ -87,6 +92,7 @@ private struct HowItLearnsCard: View {
 private struct LabCard: View {
     var strategy: LabStrategy
     var live: LabStrategy?
+    var note: String?
     @State private var copied = false
 
     private static let minTrades = 30
@@ -130,6 +136,9 @@ private struct LabCard: View {
                 Text("Won \(Fmt.share(strategy.winPct))")
             }
             .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            if let note {
+                Label(note, systemImage: "text.bubble").font(.caption).foregroundStyle(.primary)
+            }
             if !strategy.isLive {
                 if !missing.isEmpty {
                     Text("Not proven yet: " + missing.joined(separator: ", ") + ".")
