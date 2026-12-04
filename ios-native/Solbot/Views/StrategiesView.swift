@@ -176,7 +176,7 @@ private struct LabCard: View {
             p += "Live now: \"\(l.name)\" (\(l.id)), \(Fmt.int(l.trades)) trades, avg \(Fmt.pct(l.avgPct, digits: 0)). "
         }
         p += missing.isEmpty ? "The app says it's ready. " : "The app says it's not proven yet (\(missing.joined(separator: ", "))); tell me the risk before switching. "
-        p += "Keep every current limit (20% of the wallet per trade, max 2 open, 40% loss stop, 45-minute limit, rug-score and don't-chase skips)."
+        p += "Keep every current limit (trade size, open trades that scale with the balance, 40% loss stop, 45-minute limit, rug-score and don't-chase skips)."
         return p
     }
 }
