@@ -9,11 +9,6 @@ struct StrategiesView: View {
     var body: some View {
         Screen(title: "Lab") { feed in
             FoldSection(title: "How the bot learns", key: "lab.fold.learn") { HowItLearnsCard() }
-            if let overall = feed.labOverall {
-                Card(title: "In plain English", subtitle: "Updated hourly from the numbers below") {
-                    Text(overall).font(.subheadline)
-                }
-            }
             let live = feed.lab.first { $0.isLive }
             ForEach(feed.lab) { s in
                 LabCard(strategy: s, live: live, note: feed.labNotes[s.id])
