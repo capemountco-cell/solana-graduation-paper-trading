@@ -9,9 +9,9 @@ struct ActivityView: View {
     var body: some View {
         Screen(title: "Activity") { feed in
             AlertsCard()
-            TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.liveTrades, real: true,
+            TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.shownLiveTrades, real: true,
                        empty: feed.live?.isSetUp == true ? "No real trades yet. The bot buys on the next signal." : "Real trading isn't set up.")
-            TradesCard(title: "Practice account", subtitle: "Fake money, real Jupiter prices", trades: feed.paperTrades, real: false,
+            TradesCard(title: "Practice account", subtitle: "Fake money, real Jupiter prices", trades: feed.shownPaperTrades, real: false,
                        empty: "No practice trades yet.")
             OpenPositionsCard(feed: feed)
             MoversCard(movers: feed.movers)

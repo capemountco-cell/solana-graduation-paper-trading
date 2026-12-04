@@ -441,6 +441,12 @@ enum FeedParse {
 }
 
 extension Feed {
+    /// Trades shown in lists: buys that never went through (failed) or were skipped move no money, so they are hidden.
+    /// "stuck" (bought but can't sell) stays visible.
+    static let hiddenStatuses: Set<String> = ["failed", "skipped"]
+    var shownLiveTrades: [ExecTrade] { liveTrades.filter { !Feed.hiddenStatuses.contains($0.status) } }
+    var shownPaperTrades: [ExecTrade] { paperTrades.filter { !Feed.hiddenStatuses.contains($0.status) } }
+
     /// Strategy display name from the feed, falling back to the id.
     func strategyName(_ id: String?) -> String {
         guard let id else { return "—" }

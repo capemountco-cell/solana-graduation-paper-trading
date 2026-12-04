@@ -348,7 +348,7 @@ private struct ActivityPreview: View {
     var onSeeAll: () -> Void
 
     var body: some View {
-        let rows = Array((feed.liveTrades.map { ($0, true) } + feed.paperTrades.map { ($0, false) }).prefix(6))
+        let rows = Array((feed.shownLiveTrades.map { ($0, true) } + feed.shownPaperTrades.map { ($0, false) }).prefix(6))
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 SectionHeader(title: "Activity")
