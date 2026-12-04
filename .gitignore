@@ -30,3 +30,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+ios-native/build/
+ios-native/Solbot.xcodeproj/
+ios-native/Payload/
+ios-native/*.ipa

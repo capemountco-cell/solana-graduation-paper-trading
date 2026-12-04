@@ -1,0 +1,322 @@
+import Foundation
+
+/// The public, read-only Solbot feed (same JSON the website uses). Postgres numerics arrive as strings,
+/// so every value goes through the tolerant `num` / `str` / `date` helpers below; nothing is force-unwrapped.
+struct Feed {
+    var generated: Date?
+    var overview: Overview
+    var paper: PaperAccount?
+    var paperTrades: [ExecTrade]
+    var live: LiveAccount?
+    var liveTrades: [ExecTrade]
+    var strategies: [Strategy]
+    var open: [Position]
+    var trades: [PaperTrade]
+    var movers: [Mover]
+}
+
+struct Overview {
+    var solUsd: Double?
+    var graduations: Double?
+    var ticks10m: Double?
+    var lastTick: Date?
+    var safetyChecked: Double?
+    var safetyPassed: Double?
+}
+
+/// The fake-money test account: mirrors one strategy with real Jupiter quotes.
+struct PaperAccount {
+    var strategy: String?
+    var bankroll: Double?
+    var pnl: Double?
+    var trades: Double?
+    var wins: Double?
+    var open: Double?
+    var sizePct: Double?
+    var maxOpen: Double?
+    var lastRun: Date?
+    var paperSameTrades: Double?
+    var realSameTrades: Double?
+
+    var balance: Double? { bankroll.map { $0 + (pnl ?? 0) } }
+    var winRate: Double? {
+        guard let t = trades, t > 0 else { return nil }
+        return (wins ?? 0) / t * 100
+    }
+    var returnPct: Double? {
+        guard let b = bankroll, b > 0, let p = pnl else { return nil }
+        return p / b * 100
+    }
+}
+
+/// The optional live account (real money). Only the wallet's public address and on-chain value; never keys.
+struct LiveAccount {
+    var armed: Bool
+    var deposit: Double?
+    var walletUsd: Double?
+    var walletAddress: String?
+    var solUsd: Double?
+    var trades: Double?
+    var wins: Double?
+    var open: Double?
+    var pnl: Double?
+
+    var isSetUp: Bool { walletAddress != nil }
+    /// Profit above the deposit that can be sent out (never negative), in dollars and SOL.
+    var withdrawableUsd: Double? {
+        guard let w = walletUsd, let d = deposit else { return nil }
+        return max(0, w - d)
+    }
+    var withdrawableSol: Double? {
+        guard let usd = withdrawableUsd, let p = solUsd, p > 0 else { return nil }
+        return usd / p
+    }
+}
+
+struct ExecTrade: Identifiable {
+    var id: String
+    var symbol: String
+    var status: String
+    var size: Double?
+    var pnl: Double?
+    var paperPnl: Double?
+    var buyTs: Date?
+    var sellTs: Date?
+    var exitReason: String?
+    var isOpen: Bool { ["open", "buying", "selling"].contains(status) }
+}
+
+struct Strategy: Identifiable {
+    var id: String
+    var name: String
+    var desc: String?
+    var trades: Double?
+    var winRate: Double?
+    var totalPnl: Double?
+    var avgPnl: Double?
+    var ciLow: Double?
+    var ciHigh: Double?
+    var active: Bool
+    var focus: Bool
+}
+
+struct Position: Identifiable {
+    var id: String
+    var strategy: String
+    var symbol: String
+    var unrealPct: Double?
+    var entryTs: Date?
+    var liq: Double?
+}
+
+struct PaperTrade: Identifiable {
+    var id: String
+    var strategy: String
+    var symbol: String
+    var pnl10: Double?
+    var peakPct: Double?
+    var exitReason: String?
+    var exitTs: Date?
+}
+
+struct Mover: Identifiable {
+    var id: String
+    var symbol: String
+    var best5Pct: Double?
+    var best5Min: Double?
+    var grad: Date?
+}
+
+// MARK: - Parsing
+
+typealias JSONObject = [String: Any]
+
+enum FeedParse {
+    static func num(_ v: Any?) -> Double? {
+        switch v {
+        case let n as NSNumber:
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { return nil }
+            let d = n.doubleValue
+            return d.isFinite ? d : nil
+        case let s as String:
+            guard let d = Double(s.trimmingCharacters(in: .whitespaces)), d.isFinite else { return nil }
+            return d
+        default:
+            return nil
+        }
+    }
+
+    static func str(_ v: Any?) -> String? {
+        switch v {
+        case let s as String: return s.isEmpty ? nil : s
+        case let n as NSNumber:
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { return nil }
+            return n.stringValue
+        default: return nil
+        }
+    }
+
+    static func bool(_ v: Any?) -> Bool? {
+        if let n = v as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() { return n.boolValue }
+        return nil
+    }
+
+    private static let isoFrac: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+    private static let iso: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime]
+        return f
+    }()
+
+    /// Unix seconds (number or numeric string) or an ISO-8601 string.
+    static func date(_ v: Any?) -> Date? {
+        if let s = v as? String, Double(s) == nil {
+            let t = s.replacingOccurrences(of: " ", with: "T")
+            return isoFrac.date(from: t) ?? iso.date(from: t)
+        }
+        return num(v).map { Date(timeIntervalSince1970: $0) }
+    }
+
+    static func obj(_ v: Any?) -> JSONObject? { v as? JSONObject }
+    static func list(_ v: Any?) -> [JSONObject] { (v as? [Any])?.compactMap { $0 as? JSONObject } ?? [] }
+
+    static func feed(from data: Data) throws -> Feed {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? JSONObject else {
+            throw URLError(.cannotParseResponse)
+        }
+        let o = obj(root["overview"]) ?? [:]
+        return Feed(
+            generated: date(root["generated"]),
+            overview: Overview(
+                solUsd: num(o["sol_usd"]),
+                graduations: num(o["graduations"]),
+                ticks10m: num(o["ticks_10m"]),
+                lastTick: date(o["last_tick"]),
+                safetyChecked: num(o["safety_checked"]),
+                safetyPassed: num(o["safety_passed"])
+            ),
+            paper: obj(root["exec"]).map(FeedParse.paper),
+            paperTrades: list(root["exec_trades"]).map(FeedParse.execTrade),
+            live: obj(root["exec_live"]).map(FeedParse.live),
+            liveTrades: list(root["exec_live_trades"]).map(FeedParse.execTrade),
+            strategies: list(root["strategies"]).enumerated().map { i, s in
+                let id = str(s["id"]) ?? "strategy_\(i)"
+                return Strategy(
+                    id: id,
+                    name: str(s["name"]) ?? id,
+                    desc: str(s["desc"]),
+                    trades: num(s["trades"]),
+                    winRate: num(s["win_rate"]),
+                    totalPnl: num(s["total_pnl"]),
+                    avgPnl: num(s["avg_pnl"]),
+                    ciLow: num(s["ci90_low"]),
+                    ciHigh: num(s["ci90_high"]),
+                    active: bool(s["active"]) ?? true,
+                    focus: bool(s["focus"]) ?? bool(s["active"]) ?? true
+                )
+            },
+            open: list(root["open"]).enumerated().map { i, p in
+                Position(
+                    id: str(p["id"]) ?? "open_\(i)",
+                    strategy: str(p["strategy"]) ?? "",
+                    symbol: str(p["symbol"]) ?? String((str(p["mint"]) ?? "?").prefix(6)),
+                    unrealPct: num(p["unreal_pct"]),
+                    entryTs: date(p["entry_ts"]),
+                    liq: num(p["liq"])
+                )
+            },
+            trades: list(root["trades"]).enumerated().map { i, t in
+                PaperTrade(
+                    id: str(t["id"]) ?? "trade_\(i)",
+                    strategy: str(t["strategy"]) ?? "",
+                    symbol: str(t["symbol"]) ?? String((str(t["mint"]) ?? "?").prefix(6)),
+                    pnl10: num(t["pnl10"]),
+                    peakPct: num(t["peak_pct"]),
+                    exitReason: str(t["exit_reason"]),
+                    exitTs: date(t["exit_ts"])
+                )
+            },
+            movers: list(root["movers"]).enumerated().map { i, m in
+                Mover(
+                    id: str(m["mint"]) ?? "mover_\(i)",
+                    symbol: str(m["symbol"]) ?? "?",
+                    best5Pct: num(m["best5_pct"]),
+                    best5Min: num(m["best5_min"]),
+                    grad: date(m["grad_ts"])
+                )
+            }
+        )
+    }
+
+    static func paper(_ e: JSONObject) -> PaperAccount {
+        PaperAccount(
+            strategy: str(e["strategy"]),
+            bankroll: num(e["bankroll_usd"]),
+            pnl: num(e["pnl_usd"]),
+            trades: num(e["trades"]),
+            wins: num(e["wins"]),
+            open: num(e["open"]),
+            sizePct: num(e["size_pct"]),
+            maxOpen: num(e["max_open"]),
+            lastRun: date(e["last_run"]),
+            paperSameTrades: num(e["paper_pnl_same_trades"]),
+            realSameTrades: num(e["pnl_on_paired"])
+        )
+    }
+
+    static func live(_ e: JSONObject) -> LiveAccount {
+        LiveAccount(
+            armed: bool(e["armed"]) ?? false,
+            deposit: num(e["deposit_usd"]),
+            walletUsd: num(e["wallet_usd"]),
+            walletAddress: str(e["wallet_address"]),
+            solUsd: num(e["sol_usd"]),
+            trades: num(e["trades"]),
+            wins: num(e["wins"]),
+            open: num(e["open"]),
+            pnl: num(e["pnl_usd"])
+        )
+    }
+
+    static func execTrade(_ t: JSONObject) -> ExecTrade {
+        ExecTrade(
+            id: str(t["id"]) ?? UUID().uuidString,
+            symbol: str(t["symbol"]) ?? String((str(t["mint"]) ?? "?").prefix(6)),
+            status: str(t["status"]) ?? "",
+            size: num(t["size_usd"]),
+            pnl: num(t["pnl_usd"]),
+            paperPnl: num(t["paper_pnl_usd"]),
+            buyTs: date(t["buy_ts"]),
+            sellTs: date(t["sell_ts"]),
+            exitReason: str(t["exit_reason"])
+        )
+    }
+}
+
+extension Feed {
+    /// Strategy display name from the feed, falling back to the id.
+    func strategyName(_ id: String?) -> String {
+        guard let id else { return "—" }
+        return strategies.first { $0.id == id }?.name ?? id
+    }
+
+    /// Paper-account balance after each closed trade, oldest first, starting at the bankroll.
+    var balanceSeries: [(date: Date, balance: Double)] {
+        guard let start = paper?.bankroll else { return [] }
+        let closed = paperTrades
+            .filter { $0.status == "closed" && $0.sellTs != nil && $0.pnl != nil }
+            .sorted { ($0.sellTs ?? .distantPast) < ($1.sellTs ?? .distantPast) }
+        var bal = start
+        var out: [(Date, Double)] = []
+        if let first = closed.first?.sellTs { out.append((first.addingTimeInterval(-60), start)) }
+        for t in closed {
+            bal += t.pnl ?? 0
+            out.append((t.sellTs ?? Date(), bal))
+        }
+        return out.map { (date: $0.0, balance: $0.1) }
+    }
+}
