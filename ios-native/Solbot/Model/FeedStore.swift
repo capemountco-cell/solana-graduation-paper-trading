@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-/// Loads the feed: shows the last saved copy instantly on launch, then refreshes every 10 s while active.
+/// Loads the feed: shows the last saved copy instantly on launch, then refreshes every 5 s while active.
 /// Never spins forever: a failed request leaves the saved numbers on screen and offers Try again.
 @MainActor
 final class FeedStore: ObservableObject {
@@ -14,6 +14,16 @@ final class FeedStore: ObservableObject {
     @Published private(set) var isLoading = false
     /// true while showing the copy saved on the phone (before the first live refresh succeeds)
     @Published private(set) var isFromCache = false
+    /// true only when refreshes have been failing and the numbers are more than a minute old: the only time the app
+    /// shows a connection notice (a brief blip is ignored)
+    @Published private(set) var stale = false
+    static let staleAfter: TimeInterval = 60
+
+    private func updateStale() {
+        let old = Date().timeIntervalSince(lastUpdated ?? .distantPast) > Self.staleAfter
+        let s = error != nil && old
+        if s != stale { stale = s }
+    }
 
     private var pollTask: Task<Void, Never>?
     private let session: URLSession = {
@@ -42,6 +52,7 @@ final class FeedStore: ObservableObject {
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
+                self?.updateStale()
                 try? await Task.sleep(nanoseconds: FeedStore.pollSeconds * 1_000_000_000)
             }
         }
@@ -70,12 +81,14 @@ final class FeedStore: ObservableObject {
             isFromCache = false
             Notifier.process(parsed) // trade alerts (bought / sold / paused)
             if let url = Self.cacheURL { try? data.write(to: url, options: .atomic) }
+            updateStale()
         } catch is CancellationError {
             // went to the background mid-request
         } catch let e as URLError where e.code == .cancelled {
             // superseded request
         } catch {
             self.error = feed == nil ? "Can't reach the bot right now." : "Offline — showing the last update."
+            updateStale()
         }
     }
 }

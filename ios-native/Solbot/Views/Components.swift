@@ -135,6 +135,7 @@ struct CopyRow: View {
 }
 
 /// "● Updated 4s ago" — redraws itself every second without touching the rest of the screen.
+/// Shown only when the connection has been down for over a minute (FeedStore.stale): when the numbers were last updated.
 struct FreshnessPill: View {
     @EnvironmentObject private var store: FeedStore
     var onDark = false
@@ -172,7 +173,7 @@ struct StatusBanner: View {
     init() {}
 
     var body: some View {
-        if let msg = store.error {
+        if store.stale, let msg = store.error {
             HStack(spacing: 10) {
                 Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
                 Text(msg).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
@@ -221,7 +222,7 @@ struct Screen<Content: View>: View {
             .refreshable { await store.refresh() }
             .navigationTitle(title)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { FreshnessPill() }
+                if store.stale { ToolbarItem(placement: .topBarTrailing) { FreshnessPill() } }
             }
         }
     }
