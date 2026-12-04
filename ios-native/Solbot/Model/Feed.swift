@@ -120,6 +120,11 @@ struct PaperAccount {
     var lastRun: Date?
     var paperSameTrades: Double?
     var realSameTrades: Double?
+    /// twin of real money: same starting money (and deposits) and rules, counting only trades since `since`
+    var twin: Bool = false
+    var since: Date? = nil
+    var liveTradesSince: Double? = nil
+    var livePnlSince: Double? = nil
 
     var balance: Double? { bankroll.map { $0 + (pnl ?? 0) } }
     var winRate: Double? {
@@ -392,7 +397,11 @@ enum FeedParse {
             maxOpen: num(e["max_open"]),
             lastRun: date(e["last_run"]),
             paperSameTrades: num(e["paper_pnl_same_trades"]),
-            realSameTrades: num(e["pnl_on_paired"])
+            realSameTrades: num(e["pnl_on_paired"]),
+            twin: bool(e["twin"]) ?? false,
+            since: date(e["since_ts"]),
+            liveTradesSince: num(e["live_trades_since"]),
+            livePnlSince: num(e["live_pnl_since"])
         )
     }
 
