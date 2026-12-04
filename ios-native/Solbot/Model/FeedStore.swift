@@ -68,6 +68,7 @@ final class FeedStore: ObservableObject {
             lastUpdated = Date()
             error = nil
             isFromCache = false
+            Notifier.process(parsed) // trade alerts (bought / sold / paused)
             if let url = Self.cacheURL { try? data.write(to: url, options: .atomic) }
         } catch is CancellationError {
             // went to the background mid-request

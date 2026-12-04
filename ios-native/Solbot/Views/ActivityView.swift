@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// Activity: real-money trades first, then practice trades, open positions, movers and bot health.
 struct ActivityView: View {
@@ -7,6 +8,7 @@ struct ActivityView: View {
 
     var body: some View {
         Screen(title: "Activity") { feed in
+            AlertsCard()
             TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.liveTrades, real: true,
                        empty: feed.live?.isSetUp == true ? "No real trades yet. The bot buys on the next signal." : "Real trading isn't set up.")
             TradesCard(title: "Practice account", subtitle: "Fake money, real Jupiter prices", trades: feed.paperTrades, real: false,
@@ -122,6 +124,35 @@ private struct BotHealthCard: View {
                 StatTile(label: "SOL", value: Fmt.usd(overview.solUsd))
             }
             Text("Last check \(Fmt.ago(overview.lastTick)).").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Trade alert settings: real-money buys and sells always alert; practice trades optionally.
+private struct AlertsCard: View {
+    @AppStorage(Notifier.practiceKey) private var practice = false
+    @State private var allowed: Bool?
+
+    var body: some View {
+        Card(title: "Trade alerts", subtitle: "A notification when the bot buys or sells") {
+            if allowed == false {
+                HStack {
+                    Text("Notifications are off for Solbot.").font(.subheadline)
+                    Spacer()
+                    Button("Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }.font(.subheadline.weight(.semibold))
+                }
+            }
+            Label("Real money: every buy, sell, failed buy and pause", systemImage: "bell.badge.fill")
+                .font(.subheadline)
+            Toggle("Also practice trades", isOn: $practice).font(.subheadline)
+            Text("Instant while the app is open. When it's closed, iOS checks in the background on its own schedule (usually every 15–60 minutes), so an alert can arrive late.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .task {
+            let s = await UNUserNotificationCenter.current().notificationSettings()
+            allowed = s.authorizationStatus == .authorized || s.authorizationStatus == .provisional
         }
     }
 }
