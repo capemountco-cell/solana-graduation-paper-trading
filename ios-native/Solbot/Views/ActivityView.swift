@@ -11,8 +11,8 @@ struct ActivityView: View {
             AlertsCard()
             TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.shownLiveTrades, real: true,
                        empty: feed.live?.isSetUp == true ? "No real trades yet. The bot buys on the next signal." : "Real trading isn't set up.")
-            TradesCard(title: "Practice account", subtitle: "Fake money, real Jupiter prices", trades: feed.shownPaperTrades, real: false,
-                       empty: "No practice trades yet.")
+            TradesCard(title: "Paper trading", subtitle: "Fake money, real Jupiter prices", trades: feed.shownPaperTrades, real: false,
+                       empty: "No paper trades yet.")
             OpenPositionsCard(feed: feed)
             MoversCard(movers: feed.movers)
             BotHealthCard(overview: feed.overview)
@@ -153,7 +153,7 @@ private struct AlertsCard: View {
             }
             Toggle(isOn: $practice) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Practice trades").font(.subheadline)
+                    Text("Paper trades").font(.subheadline)
                     Text("Fake-money buys and sells").font(.caption).foregroundStyle(.secondary)
                 }
             }

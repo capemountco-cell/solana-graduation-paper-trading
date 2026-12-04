@@ -231,7 +231,22 @@ private struct LiveTiles: View {
     }
 }
 
-// MARK: - Practice money
+// MARK: - Paper trading
+
+/// Paper trading runs while real money is off: midnight-11 AM Pacific. At 11 AM real money takes over until midnight.
+private struct PaperHours: View {
+    var body: some View {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current
+        let on = cal.component(.hour, from: .now) < 11
+        return HStack(spacing: 6) {
+            Circle().fill(on ? Color.gain : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
+            Text(on ? "Trading now · stops at 11 AM when real money starts"
+                    : "Off while real money trades · back at midnight")
+                .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        }
+    }
+}
 
 private struct PracticeSection: View {
     var feed: Feed
@@ -239,9 +254,10 @@ private struct PracticeSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Practice account", pill: "Fake money")
+            SectionHeader(title: "Paper trading", pill: "Fake money")
             if let paper = feed.paper {
                 Card {
+                    PaperHours()
                     Button { withAnimation(.snappy) { expanded.toggle() } } label: {
                         HStack(alignment: .bottom) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -297,7 +313,7 @@ private struct PracticeSection: View {
             Divider()
             HStack(spacing: 10) {
                 side("Real money", paper.livePnlSince, paper.liveTradesSince, tint: Theme.brand)
-                side("Practice", paper.pnl, paper.trades, tint: .secondary)
+                side("Paper", paper.pnl, paper.trades, tint: .secondary)
             }
             Text("Same money and rules since \(Fmt.clock(paper.since)). The gap is what real trading costs: slower fills, fees, price impact.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -357,13 +373,13 @@ struct ActivityRow: View {
                     Text(Fmt.pct(trade.nowPct, digits: 0))
                         .font(.subheadline.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(Color.tone(trade.nowPct))
-                    Text("\(Fmt.usd(trade.size)) · \(real ? "Real" : "Practice")").font(.caption2.weight(.semibold))
+                    Text("\(Fmt.usd(trade.size)) · \(real ? "Real" : "Paper")").font(.caption2.weight(.semibold))
                         .foregroundStyle(real ? Theme.brandHi : Color.secondary)
                 } else {
                     Text(Fmt.money(trade.pnl))
                         .font(.subheadline.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(Color.tone(trade.pnl))
-                    Text(real ? "Real" : "Practice").font(.caption2.weight(.semibold))
+                    Text(real ? "Real" : "Paper").font(.caption2.weight(.semibold))
                         .foregroundStyle(real ? Theme.brandHi : Color.secondary)
                 }
             }

@@ -39,11 +39,11 @@ enum Notifier {
             let before = previous[key]
             if before == t.status || !(real ? realOnNow : practice) { continue }
             if t.isOpen, before == nil {
-                post(id: key + "buy", title: real ? "Bought \(t.symbol)" : "Practice: bought \(t.symbol)",
+                post(id: key + "buy", title: real ? "Bought \(t.symbol)" : "Paper: bought \(t.symbol)",
                      body: [Fmt.usd(t.size) + (real ? " of real money" : " (fake money)"), riskText(t)].compactMap { $0 }.joined(separator: " · "))
             } else if t.status == "closed", before != "closed" {
                 let pnl = Fmt.money(t.pnl)
-                post(id: key + "sell", title: real ? "Sold \(t.symbol) \(pnl)" : "Practice: sold \(t.symbol) \(pnl)",
+                post(id: key + "sell", title: real ? "Sold \(t.symbol) \(pnl)" : "Paper: sold \(t.symbol) \(pnl)",
                      body: [t.exitReason, t.size.map { "on " + Fmt.usd($0) }].compactMap { $0 }.joined(separator: " · "))
             } else if real, t.status == "stuck", before != t.status {
                 // failed buys move no money, so they don't alert (and are hidden from the lists)
