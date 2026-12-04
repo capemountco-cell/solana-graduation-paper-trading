@@ -14,14 +14,15 @@ final class FeedStore: ObservableObject {
     @Published private(set) var isLoading = false
     /// true while showing the copy saved on the phone (before the first live refresh succeeds)
     @Published private(set) var isFromCache = false
-    /// true only when refreshes have been failing and the numbers are more than a minute old: the only time the app
-    /// shows a connection notice (a brief blip is ignored)
+    /// true only when refreshes have kept failing for over a minute while the app is open: the only time the app shows a
+    /// connection notice. Measured from the first failure (not from the data's age), so reopening the app after an hour
+    /// doesn't flash "Last update 53m ago" while the first refresh reconnects.
     @Published private(set) var stale = false
     static let staleAfter: TimeInterval = 60
+    private var failingSince: Date?
 
     private func updateStale() {
-        let old = Date().timeIntervalSince(lastUpdated ?? .distantPast) > Self.staleAfter
-        let s = error != nil && old
+        let s = error != nil && failingSince.map { Date().timeIntervalSince($0) > Self.staleAfter } == true
         if s != stale { stale = s }
     }
 
@@ -49,11 +50,15 @@ final class FeedStore: ObservableObject {
 
     func start() {
         guard pollTask == nil else { return }
+        failingSince = nil // back in the foreground: failures are counted afresh
+        updateStale()
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
                 self?.updateStale()
-                try? await Task.sleep(nanoseconds: FeedStore.pollSeconds * 1_000_000_000)
+                // a failed refresh (often the first one after unlocking, while the phone reconnects) retries after 1 s
+                let wait: UInt64 = self?.error == nil ? FeedStore.pollSeconds : 1
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
             }
         }
     }
@@ -78,6 +83,7 @@ final class FeedStore: ObservableObject {
             feed = parsed
             lastUpdated = Date()
             error = nil
+            failingSince = nil
             isFromCache = false
             Notifier.process(parsed) // trade alerts (bought / sold / paused)
             if let url = Self.cacheURL { try? data.write(to: url, options: .atomic) }
@@ -88,6 +94,7 @@ final class FeedStore: ObservableObject {
             // superseded request
         } catch {
             self.error = feed == nil ? "Can't reach the bot right now." : "Offline — showing the last update."
+            if failingSince == nil { failingSince = Date() }
             updateStale()
         }
     }
