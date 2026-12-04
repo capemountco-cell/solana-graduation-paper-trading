@@ -226,18 +226,30 @@ struct ActivityRow: View {
                     Text(trade.symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
                     RiskBadge(score: trade.risk, flags: trade.riskList)
                 }
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if trade.isOpen && trade.buyTs != nil {
+                    HoldClock(trade: trade)
+                } else {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
                 if let after = afterText {
                     Text(after).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
-                Text(trade.isOpen ? Fmt.usd(trade.size) : Fmt.money(trade.pnl))
-                    .font(.subheadline.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(trade.isOpen ? Color.secondary : Color.tone(trade.pnl))
-                Text(real ? "Real" : "Practice").font(.caption2.weight(.semibold))
-                    .foregroundStyle(real ? Theme.brandHi : Color.secondary)
+                if trade.isOpen {
+                    Text(Fmt.pct(trade.nowPct, digits: 0))
+                        .font(.subheadline.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Color.tone(trade.nowPct))
+                    Text("\(Fmt.usd(trade.size)) · \(real ? "Real" : "Practice")").font(.caption2.weight(.semibold))
+                        .foregroundStyle(real ? Theme.brandHi : Color.secondary)
+                } else {
+                    Text(Fmt.money(trade.pnl))
+                        .font(.subheadline.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Color.tone(trade.pnl))
+                    Text(real ? "Real" : "Practice").font(.caption2.weight(.semibold))
+                        .foregroundStyle(real ? Theme.brandHi : Color.secondary)
+                }
             }
         }
         .padding(.vertical, 10)
@@ -326,5 +338,44 @@ private struct AddFundsSheet: View {
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Live hold timer for an open trade: "Held 19:23 of 45:00 · sells by 3:23 AM", ticking every second, with a bar that
+/// fills toward the time limit. Only this small view redraws each second.
+struct HoldClock: View {
+    var trade: ExecTrade
+
+    private static let clock: DateFormatter = {
+        let f = DateFormatter()
+        f.timeStyle = .short
+        f.dateStyle = .none
+        return f
+    }()
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let start = trade.buyTs ?? ctx.date
+            let held = max(0, ctx.date.timeIntervalSince(start))
+            let limit = (trade.holdLimitMin ?? 60) * 60
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label(held: held, limit: limit, start: start))
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+                ProgressView(value: min(held, limit), total: limit)
+                    .tint(held >= limit * 0.85 ? .orange : Theme.brandHi)
+                    .frame(maxWidth: 160)
+            }
+        }
+    }
+
+    private func label(held: TimeInterval, limit: TimeInterval, start: Date) -> String {
+        let sellBy = Self.clock.string(from: start.addingTimeInterval(limit))
+        if held >= limit { return "Held \(mmss(held)) · selling now (time limit)" }
+        return "Held \(mmss(held)) of \(mmss(limit)) · sells by \(sellBy)"
+    }
+
+    private func mmss(_ t: TimeInterval) -> String {
+        let s = Int(t)
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
     }
 }

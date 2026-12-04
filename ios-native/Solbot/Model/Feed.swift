@@ -136,6 +136,9 @@ struct ExecTrade: Identifiable {
     var riskList: [String] = []
     var afterPeakPct: Double? = nil
     var after1hPct: Double? = nil
+    /// open trades: price move since the buy, and the time limit (minutes) after which the bot sells
+    var nowPct: Double? = nil
+    var holdLimitMin: Double? = nil
     var isOpen: Bool { ["open", "buying", "selling"].contains(status) }
 }
 
@@ -377,7 +380,9 @@ enum FeedParse {
             risk: int(t["risk_flags"]),
             riskList: strings(t["risk_list"]),
             afterPeakPct: num(t["after_peak_pct"]),
-            after1hPct: num(t["after_1h_pct"])
+            after1hPct: num(t["after_1h_pct"]),
+            nowPct: num(t["now_pct"]),
+            holdLimitMin: num(t["hold_limit_min"])
         )
     }
 }
