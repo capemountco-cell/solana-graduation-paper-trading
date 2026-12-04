@@ -20,7 +20,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    LiveHero(live: feed.live, cash: feed.cashout, up: up, header: header, catchingUp: store.catchingUp, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
+                    LiveHero(live: feed.live, cash: feed.cashout, up: up, header: header, catchingUp: store.catchingUp, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true }, onLab: onLab)
                     VStack(spacing: 22) {
                         LiveTiles(live: feed.live, cash: feed.cashout, trades: feed.shownLiveTrades)
                             .padding(.top, -52)
@@ -37,12 +37,6 @@ struct HomeView: View {
             .background(Theme.ground.ignoresSafeArea())
             .refreshable { await store.userRefresh() }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: onLab) {
-                        Image(systemName: "flask.fill").foregroundStyle(Theme.mint)
-                    }
-                    .accessibilityLabel("Open the Lab")
-                }
                 if store.stale { ToolbarItem(placement: .topBarTrailing) { FreshnessPill(onDark: true) } }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -71,11 +65,20 @@ private struct LiveHero: View {
     var catchingUp = false
     var onCashOut: () -> Void
     var onAddFunds: () -> Void
+    var onLab: () -> Void = {}
     @State var copied = false  // not private: keeps the memberwise init visible
 
     var body: some View {
         let setUp = live?.isSetUp ?? false
         VStack(alignment: .leading, spacing: 20) {
+            // Lab button sits in the hero, left edge in line with the balance below it
+            Button(action: onLab) {
+                Image(systemName: "flask.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.mint)
+                    .frame(width: 40, height: 40)
+                    .background(Color.white.opacity(0.12), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open the Lab")
             VStack(alignment: .leading, spacing: 6) {
                 // only shown when something is off: trading live is the normal state and needs no label
                 if !(live?.armed == true && setUp) {
@@ -130,7 +133,7 @@ private struct LiveHero: View {
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 20)
-        .padding(.top, 12)
+        .padding(.top, 4)
         .padding(.bottom, 78)
         .frame(maxWidth: .infinity, alignment: .leading)
         // green only behind the hero (it scrolls with it); the tall strip above fills the pull-to-refresh overscroll
