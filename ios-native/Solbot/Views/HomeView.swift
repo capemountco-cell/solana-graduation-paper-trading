@@ -92,17 +92,9 @@ private struct LiveHero: View {
                     .font(.system(size: setUp ? 50 : 36, weight: .semibold, design: .rounded))
                     .monospacedDigit().foregroundStyle(Color.white)
                     .lineLimit(1).minimumScaleFactor(0.6)
-                Text(subline).font(.subheadline.weight(.semibold)).foregroundStyle(up ? Theme.mint : Theme.lossOnDark)
-                if setUp, let cash, let sol = cash.solUsd {
-                    HStack(spacing: 6) {
-                        Text("SOL \(Fmt.usd(sol)) · \(Fmt.pct(cash.solChange24h)) today")
-                        if catchingUp {
-                            ProgressView().controlSize(.mini).tint(Color.white.opacity(0.75))
-                            Text("Updating…")
-                        }
-                    }
-                    .font(.caption.weight(.semibold)).monospacedDigit()
-                    .foregroundStyle(Color.white.opacity(0.75))
+                HStack(spacing: 6) {
+                    Text(subline).font(.subheadline.weight(.semibold)).foregroundStyle(up ? Theme.mint : Theme.lossOnDark)
+                    if catchingUp { ProgressView().controlSize(.mini).tint(Color.white.opacity(0.75)) }
                 }
             }
             HStack(spacing: 10) {
@@ -167,13 +159,13 @@ private struct LiveHero: View {
     private var subline: String {
         guard let live, live.isSetUp else { return "Add a wallet to trade real money" }
         if let cash, cash.ready {
-            return "\(Fmt.money(cash.total)) if you cash out now · put in \(Fmt.usd(cash.putIn))"
+            return "\(Fmt.money(cash.total)) if you cash out now"
         }
         let change: Double? = {
             guard let w = live.walletUsd, let d = live.deposit else { return nil }
             return w - d
         }()
-        return "\(Fmt.money(change)) since deposit · deposited \(Fmt.usd(live.deposit))"
+        return "\(Fmt.money(change)) since deposit"
     }
 }
 
