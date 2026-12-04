@@ -31,10 +31,7 @@ struct HomeView: View {
                 .redacted(reason: loading ? .placeholder : [])
                 .allowsHitTesting(!loading)
             }
-            .background(
-                VStack(spacing: 0) { Theme.brand.frame(height: 420); Theme.ground }
-                    .ignoresSafeArea()
-            )
+            .background(Theme.ground.ignoresSafeArea())
             .refreshable { await store.refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -108,6 +105,10 @@ private struct LiveHero: View {
         .padding(.top, 12)
         .padding(.bottom, 78)
         .frame(maxWidth: .infinity, alignment: .leading)
+        // green only behind the hero (it scrolls with it); the tall strip above fills the pull-to-refresh overscroll
+        .background(alignment: .top) {
+            Theme.brand.frame(height: 1200).offset(y: -1199)
+        }
         .background(Theme.brand)
     }
 
