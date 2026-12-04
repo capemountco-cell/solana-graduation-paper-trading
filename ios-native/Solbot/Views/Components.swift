@@ -344,3 +344,68 @@ struct RiskScoreCard: View {
         }
     }
 }
+
+// MARK: - Time limit test
+
+/// Is the 60-minute time limit right? Past trades replayed with other limits, plus where prices went after our sells.
+struct TimeLimitCard: View {
+    var rows: [HoldRow]
+    var current: Int
+    var after: AfterSummary?
+
+    private var best: Int? {
+        // best = beats the current limit in BOTH halves and has the highest average
+        let cur = rows.first { $0.minutes == current }
+        return rows.filter { r in
+            guard let c = cur, r.minutes != current else { return false }
+            return (r.firstHalfPct ?? -.infinity) > (c.firstHalfPct ?? .infinity) && (r.secondHalfPct ?? -.infinity) > (c.secondHalfPct ?? .infinity)
+        }.max { ($0.avgPct ?? -.infinity) < ($1.avgPct ?? -.infinity) }?.minutes
+    }
+
+    var body: some View {
+        Card(title: "Time limit test", subtitle: "Past trades replayed with other time limits. Now: \(current) min.") {
+            if rows.isEmpty {
+                Text("Not enough history yet.").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Limit").frame(width: 64, alignment: .leading)
+                        Text("Avg").frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("Older half").frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("Newer half").frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .font(.caption.weight(.medium)).foregroundStyle(.secondary).padding(.bottom, 6)
+                    ForEach(rows) { r in
+                        HStack {
+                            HStack(spacing: 4) {
+                                Text(label(r.minutes)).font(.subheadline.weight(r.minutes == current || r.minutes == best ? .bold : .regular))
+                                if r.minutes == current { Text("now").font(.caption2.weight(.bold)).foregroundStyle(.secondary) }
+                                if r.minutes == best { Image(systemName: "star.fill").font(.caption2).foregroundStyle(Color.gain) }
+                            }
+                            .frame(width: 64, alignment: .leading)
+                            pct(r.avgPct).frame(maxWidth: .infinity, alignment: .trailing)
+                            pct(r.firstHalfPct).frame(maxWidth: .infinity, alignment: .trailing)
+                            pct(r.secondHalfPct).frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                        .font(.subheadline).monospacedDigit().padding(.vertical, 5)
+                    }
+                }
+                if let b = best {
+                    Text("\(label(b)) beat \(current) min in both halves. It is running as a paper strategy and replaces the current limit only if it also wins on 30+ live trades.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if let a = after, let n = a.trades, n > 0 {
+                Divider()
+                Text("After our sells").font(.subheadline.weight(.semibold))
+                Text("\(Fmt.int(a.lower1h)) of \(Fmt.int(n)) coins were lower an hour after the bot sold (average \(Fmt.pct(a.avg1hPct, digits: 0))). \(Fmt.int(a.ran50)) ran 50%+ higher at some point first.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Average result per trade after ~3% costs; a rug counts as a total loss.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func label(_ m: Int) -> String { m < 60 || m % 60 != 0 ? "\(m) min" : "\(m / 60) h" }
+    private func pct(_ v: Double?) -> some View { Text(Fmt.pct(v, digits: 0)).foregroundStyle(Color.tone(v)) }
+}

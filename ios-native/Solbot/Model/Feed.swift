@@ -15,6 +15,27 @@ struct Feed {
     var movers: [Mover]
     var risk: [RiskBucket] = []
     var riskSkipAt: Int = 6
+    var holdTest: [HoldRow] = []
+    var holdCurrentMin: Int = 60
+    var after: AfterSummary? = nil
+}
+
+/// Time-limit test: past trades replayed with a different time limit (same stop and trailing stop).
+struct HoldRow: Identifiable {
+    var minutes: Int
+    var trades: Double?
+    var avgPct: Double?
+    var firstHalfPct: Double?
+    var secondHalfPct: Double?
+    var id: Int { minutes }
+}
+
+/// Where prices went in the hour after the bot sold (practice account trades).
+struct AfterSummary {
+    var trades: Double?
+    var lower1h: Double?
+    var avg1hPct: Double?
+    var ran50: Double?
 }
 
 /// Rug risk score: how many of 8 rug warning signs a coin showed when it signalled (0-8).
@@ -97,6 +118,8 @@ struct ExecTrade: Identifiable {
     var exitReason: String?
     var risk: Int? = nil
     var riskList: [String] = []
+    var afterPeakPct: Double? = nil
+    var after1hPct: Double? = nil
     var isOpen: Bool { ["open", "buying", "selling"].contains(status) }
 }
 
@@ -274,7 +297,17 @@ enum FeedParse {
                 return RiskBucket(score: s, trades: num(r["n"]), rugs: num(r["rugs"]), rugPct: num(r["rug_pct"]),
                                   avgPct: num(r["avg_adj_pct"]))
             },
-            riskSkipAt: int(root["risk_skip_at"]) ?? 6
+            riskSkipAt: int(root["risk_skip_at"]) ?? 6,
+            holdTest: list(root["hold_test"]).compactMap { r in
+                guard let m = int(r["hold_min"]) else { return nil }
+                return HoldRow(minutes: m, trades: num(r["trades"]), avgPct: num(r["avg_pct"]),
+                               firstHalfPct: num(r["avg_pct_first_half"]), secondHalfPct: num(r["avg_pct_second_half"]))
+            },
+            holdCurrentMin: int(root["hold_current_min"]) ?? 60,
+            after: obj(root["after"]).map { a in
+                AfterSummary(trades: num(a["trades"]), lower1h: num(a["lower_1h_later"]), avg1hPct: num(a["avg_1h_later_pct"]),
+                             ran50: num(a["ran_50_more"]))
+            }
         )
     }
 
@@ -320,7 +353,9 @@ enum FeedParse {
             sellTs: date(t["sell_ts"]),
             exitReason: str(t["exit_reason"]),
             risk: int(t["risk_flags"]),
-            riskList: strings(t["risk_list"])
+            riskList: strings(t["risk_list"]),
+            afterPeakPct: num(t["after_peak_pct"]),
+            after1hPct: num(t["after_1h_pct"])
         )
     }
 }
