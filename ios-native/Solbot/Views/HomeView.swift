@@ -70,6 +70,7 @@ private struct LiveHero: View {
     var header: Color = Theme.brand
     var onCashOut: () -> Void
     var onAddFunds: () -> Void
+    @State var copied = false  // not private: keeps the memberwise init visible
 
     var body: some View {
         let setUp = live?.isSetUp ?? false
@@ -94,12 +95,28 @@ private struct LiveHero: View {
                 }
             }
             HStack(spacing: 10) {
-                Button(action: onCashOut) {
-                    Label(setUp ? "Cash out" : "Set up", systemImage: setUp ? "arrow.up" : "gearshape")
+                if setUp, let sol = profitSol {
+                    // one tap copies the profit in SOL (same figure as "Amount to send" on the Cash out page)
+                    Button { copy(sol) } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                            Text(copied ? "Copied \(sol) SOL" : "Cash out \(sol) SOL")
+                                .monospacedDigit()
+                        }
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(header)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .accessibilityLabel("Copy \(sol) SOL to cash out")
+                } else {
+                    Button(action: onCashOut) {
+                        Label(setUp ? "Cash out" : "Set up", systemImage: setUp ? "arrow.up" : "gearshape")
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(header)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
                 }
             }
             .buttonStyle(.plain)
@@ -113,6 +130,22 @@ private struct LiveHero: View {
             header.frame(height: 1200).offset(y: -1199)
         }
         .background(header)
+    }
+
+    /// profit above the money put in, as SOL text for a send field (nil when there is none)
+    private var profitSol: String? {
+        let c = cash?.ready == true ? cash : nil
+        return Fmt.sol(c?.profitSol ?? live?.withdrawableSol)
+    }
+
+    private func copy(_ sol: String) {
+        UIPasteboard.general.string = sol
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation { copied = true }
+        Task {
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
+            withAnimation { copied = false }
+        }
     }
 
     private var badge: String {
