@@ -167,7 +167,7 @@ private struct SetupCard: View {
     var deposit: Double?
 
     var body: some View {
-        Card(title: "Real money isn't set up", subtitle: "The practice account keeps running either way.") {
+        Card(title: "Real money isn't set up", subtitle: "Paper trading keeps running either way.") {
             VStack(alignment: .leading, spacing: 10) {
                 step(1, "In Phantom, add a new account used only for the bot.")
                 step(2, "Copy that account's private key (Settings → Manage Accounts → Show Private Key) and add it yourself in Supabase → Edge Functions → Secrets as SOLBOT_WALLET_KEY. Never paste it in a chat. The private key is not the wallet address.")
