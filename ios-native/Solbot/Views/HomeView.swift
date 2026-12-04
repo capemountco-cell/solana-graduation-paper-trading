@@ -35,7 +35,7 @@ struct HomeView: View {
                 .allowsHitTesting(!loading)
             }
             .background(Theme.ground.ignoresSafeArea())
-            .refreshable { await store.refresh() }
+            .refreshable { await store.userRefresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button(action: onLab) {

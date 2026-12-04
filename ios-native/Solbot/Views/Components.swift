@@ -219,7 +219,7 @@ struct Screen<Content: View>: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.ground.ignoresSafeArea())
-            .refreshable { await store.refresh() }
+            .refreshable { await store.userRefresh() }
             .navigationTitle(title)
             .toolbar {
                 if store.stale { ToolbarItem(placement: .topBarTrailing) { FreshnessPill() } }

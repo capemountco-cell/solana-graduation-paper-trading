@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// Loads the feed: shows the last saved copy instantly on launch, then refreshes every 5 s while active.
 /// Never spins forever: a failed request leaves the saved numbers on screen and offers Try again.
@@ -72,6 +73,15 @@ final class FeedStore: ObservableObject {
     func stop() {
         pollTask?.cancel()
         pollTask = nil
+    }
+
+    /// Pull-to-refresh: waits for a refresh already in flight (the 5 s poll) instead of returning at once, then fetches
+    /// fresh numbers, so the spinner stays until new data has landed; a light tap confirms it.
+    func userRefresh() async {
+        var waited = 0
+        while isLoading && waited < 120 { try? await Task.sleep(nanoseconds: 100_000_000); waited += 1 }
+        await refresh()
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     func refresh() async {
