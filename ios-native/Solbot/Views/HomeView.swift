@@ -19,7 +19,7 @@ struct HomeView: View {
                 VStack(spacing: 0) {
                     LiveHero(live: feed.live, cash: feed.cashout, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
                     VStack(spacing: 22) {
-                        LiveTiles(live: feed.live, cash: feed.cashout)
+                        LiveTiles(live: feed.live, cash: feed.cashout, trades: feed.shownLiveTrades)
                             .padding(.top, -52)
                         StatusBanner()
                         PracticeSection(feed: feed)
@@ -124,14 +124,29 @@ private struct LiveHero: View {
 private struct LiveTiles: View {
     var live: LiveAccount?
     var cash: CashOutCheck?
+    var trades: [ExecTrade] = []
 
     var body: some View {
         HStack(spacing: 10) {
             tile(label: "Real trades", value: Fmt.int(live?.trades ?? 0),
-                 note: (live?.open ?? 0) > 0 ? "\(Fmt.int(live?.open)) open now" : "Next one on the next signal")
+                 note: tradesNote)
             tile(label: "Real P&L", value: Fmt.money(live?.pnl ?? 0), tone: .tone(live?.pnl),
                  note: pnlNote)
         }
+    }
+
+    /// pace of real trading from the actual trades: how many over how long, when the last one was, and what's open
+    private var tradesNote: String {
+        let times = trades.compactMap { $0.buyTs }.sorted()
+        var parts: [String] = []
+        if let open = live?.open, open > 0 { parts.append("\(Fmt.int(open)) open now") }
+        if let first = times.first, let last = times.last {
+            let span = Date().timeIntervalSince(first)
+            let window = span < 3600 ? "\(max(1, Int(span / 60)))m" : "\(Int((span / 3600).rounded(.up)))h"
+            parts.append("\(times.count) in the last \(window)")
+            if (live?.open ?? 0) == 0 { parts.append("last \(Fmt.ago(last))") }
+        }
+        return parts.isEmpty ? "Waiting for the first signal" : parts.joined(separator: " · ")
     }
 
     /// what the profit means: return on the money that went into trades, and on the money put in
