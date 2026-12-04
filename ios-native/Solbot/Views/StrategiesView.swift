@@ -113,15 +113,18 @@ private struct LabCard: View {
     var body: some View {
         Card {
             HStack(alignment: .top) {
-                Circle().fill(StrategyColor.of(strategy.id)).frame(width: 10, height: 10).padding(.top, 5)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(strategy.name).font(.headline)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Circle().fill(StrategyColor.of(strategy.id)).frame(width: 10, height: 10)
+                        Text(strategy.name).font(.headline)
+                    }
+                    if strategy.isLive { Pill(text: "Real money", color: .gain) }
+                    else if missing.isEmpty { Pill(text: "Ready", color: .gain) }
+                    else { Pill(text: "Paper test") }
                     if let d = strategy.desc { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
                 }
-                Spacer()
-                if strategy.isLive { Pill(text: "Real money", color: .gain) }
-                else if missing.isEmpty { Pill(text: "Ready", color: .gain) }
-                else { Pill(text: "Paper test") }
+                Spacer(minLength: 8)
+                TradesRing(trades: Int(strategy.trades ?? 0), goal: Self.minTrades)
             }
             HStack(spacing: 8) {
                 StatTile(label: "Avg per trade", value: Fmt.pct(strategy.avgPct, digits: 0), tone: .tone(strategy.avgPct))
@@ -175,5 +178,34 @@ private struct LabCard: View {
         p += missing.isEmpty ? "The app says it's ready. " : "The app says it's not proven yet (\(missing.joined(separator: ", "))); tell me the risk before switching. "
         p += "Keep every current limit (20% of the wallet per trade, max 2 open, 40% loss stop, 45-minute limit, rug-score and don't-chase skips)."
         return p
+    }
+}
+
+/// Progress ring toward the 30 trades a strategy needs before it can be judged: "4" inside, "of 30" under it.
+/// Fills blue as trades come in and turns green once the goal is reached.
+struct TradesRing: View {
+    var trades: Int
+    var goal: Int
+
+    private var progress: Double { min(1, Double(trades) / Double(max(goal, 1))) }
+    private var done: Bool { trades >= goal }
+    private static let blue = Color(red: 0.49, green: 0.71, blue: 1.0)
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.secondary.opacity(0.18), lineWidth: 6)
+            Circle()
+                .trim(from: 0, to: progress)
+                .stroke(done ? Color.gain : Self.blue, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.easeOut(duration: 0.6), value: progress)
+            VStack(spacing: 0) {
+                Text("\(trades)").font(.system(size: 19, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(done ? "done" : "of \(goal)").font(.system(size: 9, weight: .medium)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 58, height: 58)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(trades) of \(goal) trades")
     }
 }
