@@ -174,8 +174,9 @@ private struct LabCard: View {
                         }
                         if !expanded {
                             // the average is green when positive, red when negative; the counts stay grey
-                            (Text("Avg ").foregroundColor(.secondary)
-                             + Text(Fmt.pct(strategy.avgPct, digits: 0)).foregroundColor(Color.tone(strategy.avgPct)).fontWeight(.semibold)
+                            let d = vsLive(strategy.avgPct, live?.avgPct)
+                            (Text(d == nil ? "Avg " : "vs live ").foregroundColor(.secondary)
+                             + Text(Fmt.pct(d ?? strategy.avgPct, digits: 0)).foregroundColor(Color.tone(d ?? strategy.avgPct)).fontWeight(.semibold)
                              + Text(" · \(Fmt.int(strategy.trades)) trades · \(Fmt.int(strategy.rugs)) rugs").foregroundColor(.secondary))
                                 .font(.caption).monospacedDigit()
                         } else if let d = strategy.desc {
@@ -196,10 +197,22 @@ private struct LabCard: View {
         }
     }
 
+    /// percentage points ahead of (+) or behind (-) the live strategy; nil for the live strategy itself or missing data
+    private func vsLive(_ mine: Double?, _ theirs: Double?) -> Double? {
+        guard !strategy.isLive, let mine, let theirs, live != nil else { return nil }
+        return mine - theirs
+    }
+
     @ViewBuilder
     private var details: some View {
             HStack(spacing: 8) {
-                StatTile(label: "Avg per trade", value: Fmt.pct(strategy.avgPct, digits: 0), tone: .tone(strategy.avgPct))
+                if let d = vsLive(strategy.avgPct, live?.avgPct) {
+                    // paper test: how much better (or worse) per trade than what real money trades now
+                    StatTile(label: "vs live", value: Fmt.pct(d, digits: 0), tone: .tone(d),
+                             note: "\(Fmt.pct(strategy.avgPct, digits: 0)) vs \(Fmt.pct(live?.avgPct, digits: 0)) a trade")
+                } else {
+                    StatTile(label: "Avg per trade", value: Fmt.pct(strategy.avgPct, digits: 0), tone: .tone(strategy.avgPct))
+                }
                 StatTile(label: "Trades", value: Fmt.int(strategy.trades), note: strategy.openNow.map { $0 > 0 ? "\(Fmt.int($0)) open" : nil } ?? nil)
                 StatTile(label: "Rugs", value: Fmt.int(strategy.rugs), tone: (strategy.rugs ?? 0) > 0 ? .loss : .primary)
             }
@@ -211,6 +224,15 @@ private struct LabCard: View {
                 Text("Won \(Fmt.share(strategy.winPct))")
             }
             .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            if let d1 = vsLive(strategy.firstHalfPct, live?.firstHalfPct), let d2 = vsLive(strategy.secondHalfPct, live?.secondHalfPct) {
+                // winning = ahead of live in BOTH halves (the rule for going live)
+                (Text("vs live: older ").foregroundColor(.secondary)
+                 + Text(Fmt.pct(d1, digits: 0)).foregroundColor(Color.tone(d1)).fontWeight(.semibold)
+                 + Text(" · newer ").foregroundColor(.secondary)
+                 + Text(Fmt.pct(d2, digits: 0)).foregroundColor(Color.tone(d2)).fontWeight(.semibold)
+                 + Text(d1 > 0 && d2 > 0 ? " · beating live" : " · not beating live").foregroundColor(d1 > 0 && d2 > 0 ? Color.gain : Color.secondary))
+                    .font(.caption).monospacedDigit()
+            }
             if let note {
                 Label(note, systemImage: "text.bubble").font(.caption).foregroundStyle(.primary)
             }
