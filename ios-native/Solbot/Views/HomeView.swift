@@ -43,7 +43,7 @@ struct HomeView: View {
                     }
                     .accessibilityLabel("Open the Lab")
                 }
-                ToolbarItem(placement: .topBarTrailing) { FreshnessPill(onDark: true) }
+                if store.stale { ToolbarItem(placement: .topBarTrailing) { FreshnessPill(onDark: true) } }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(Theme.brand, for: .navigationBar)
