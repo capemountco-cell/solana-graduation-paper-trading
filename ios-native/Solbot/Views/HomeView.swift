@@ -87,20 +87,11 @@ private struct LiveHero: View {
             HStack(spacing: 10) {
                 Button(action: onCashOut) {
                     Label(setUp ? "Cash out" : "Set up", systemImage: setUp ? "arrow.up" : "gearshape")
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .frame(maxWidth: .infinity, minHeight: 52)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(Theme.brand)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                Button(action: onAddFunds) {
-                    Label("Add funds", systemImage: "arrow.down")
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.white)
-                        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.4), lineWidth: 1))
-                }
-                .disabled(!setUp)
-                .opacity(setUp ? 1 : 0.5)
             }
             .buttonStyle(.plain)
         }
