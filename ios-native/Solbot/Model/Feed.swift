@@ -18,6 +18,22 @@ struct Feed {
     var holdTest: [HoldRow] = []
     var holdCurrentMin: Int = 60
     var after: AfterSummary? = nil
+    var lab: [LabStrategy] = []
+}
+
+/// A running strategy in the Lab: paper results since Dec 3 (rugs count as -100%), split into an older and a newer half.
+struct LabStrategy: Identifiable {
+    var id: String
+    var name: String
+    var desc: String?
+    var isLive: Bool
+    var trades: Double?
+    var rugs: Double?
+    var winPct: Double?
+    var avgPct: Double?
+    var firstHalfPct: Double?
+    var secondHalfPct: Double?
+    var openNow: Double?
 }
 
 /// Time-limit test: past trades replayed with a different time limit (same stop and trailing stop).
@@ -304,6 +320,12 @@ enum FeedParse {
                                firstHalfPct: num(r["avg_pct_first_half"]), secondHalfPct: num(r["avg_pct_second_half"]))
             },
             holdCurrentMin: int(root["hold_current_min"]) ?? 60,
+            lab: list(root["lab"]).compactMap { r in
+                guard let id = str(r["strategy"]) else { return nil }
+                return LabStrategy(id: id, name: str(r["name"]) ?? id, desc: str(r["description"]), isLive: bool(r["is_live"]) ?? false,
+                                   trades: num(r["trades"]), rugs: num(r["rugs"]), winPct: num(r["win_pct"]), avgPct: num(r["avg_pct"]),
+                                   firstHalfPct: num(r["first_half_pct"]), secondHalfPct: num(r["second_half_pct"]), openNow: num(r["open_now"]))
+            },
             after: obj(root["after"]).map { a in
                 AfterSummary(trades: num(a["trades"]), lower1h: num(a["lower_1h_later"]), avg1hPct: num(a["avg_1h_later_pct"]),
                              ran50: num(a["ran_50_more"]))

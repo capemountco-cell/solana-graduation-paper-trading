@@ -7,21 +7,33 @@ struct StrategiesView: View {
     init() {}
 
     var body: some View {
-        Screen(title: "Strategies") { feed in
-            let running = feed.strategies.filter { $0.active }
-            let shown = showAll ? feed.strategies : running
-            Picker("Show", selection: $showAll) {
-                Text("Running (\(running.count))").tag(false)
-                Text("All (\(feed.strategies.count))").tag(true)
+        Screen(title: "Lab") { feed in
+            HowItLearnsCard()
+            let live = feed.lab.first { $0.isLive }
+            ForEach(feed.lab) { s in
+                LabCard(strategy: s, live: live)
             }
-            .pickerStyle(.segmented)
             RiskScoreCard(buckets: feed.risk, skipAt: feed.riskSkipAt)
             TimeLimitCard(rows: feed.holdTest, current: feed.holdCurrentMin, after: feed.after)
-            ForEach(shown.sorted { ($0.totalPnl ?? -.infinity) > ($1.totalPnl ?? -.infinity) }) { s in
-                StrategyCard(strategy: s, mirrored: s.id == feed.paper?.strategy)
+            DisclosureGroup("Older research strategies") {
+                VStack(spacing: 12) {
+                    let running = feed.strategies.filter { $0.active }
+                    let shown = showAll ? feed.strategies : running
+                    Picker("Show", selection: $showAll) {
+                        Text("Running (\(running.count))").tag(false)
+                        Text("All (\(feed.strategies.count))").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    ForEach(shown.sorted { ($0.totalPnl ?? -.infinity) > ($1.totalPnl ?? -.infinity) }) { s in
+                        StrategyCard(strategy: s, mirrored: s.id == feed.paper?.strategy)
+                    }
+                    Text("Paper results per $10 trade since launch. The 90% range shows how sure we can be.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(.top, 8)
             }
-            Text("Live paper results per $10 trade since launch. The 90% range shows how sure we can be: a range entirely above $0 means a real edge; one that crosses $0 means not proven yet.")
-                .font(.caption).foregroundStyle(.secondary)
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 4)
         }
     }
 }
@@ -54,5 +66,105 @@ private struct StrategyCard: View {
             }
             .font(.caption).monospacedDigit().foregroundStyle(.secondary)
         }
+    }
+}
+
+/// How the bot learns, in plain words.
+private struct HowItLearnsCard: View {
+    var body: some View {
+        Card(title: "How the bot learns") {
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Every 5 seconds: every new coin is checked against the current rules (rug score, don't-chase, entry and exit).", systemImage: "bolt.fill")
+                Label("Every hour: each strategy and filter is re-measured. A rule only changes if the change wins in both the older and the newer half of the data.", systemImage: "arrow.triangle.2.circlepath")
+                Label("New ideas run here on paper first. Tap Go live on one to ask Claude to switch real money to it.", systemImage: "flask")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// One running strategy: results, readiness against the live one, and a one-tap "Go live" request.
+private struct LabCard: View {
+    var strategy: LabStrategy
+    var live: LabStrategy?
+    @State private var copied = false
+
+    private static let minTrades = 30
+
+    /// nil = ready; otherwise what is still missing
+    private var missing: [String] {
+        if strategy.isLive { return [] }
+        var m: [String] = []
+        let n = Int(strategy.trades ?? 0)
+        if n < Self.minTrades { m.append("needs \(Self.minTrades) trades (\(n) so far)") }
+        if let l = live {
+            if (strategy.firstHalfPct ?? -.infinity) <= (l.firstHalfPct ?? .infinity) { m.append("behind live in the older half") }
+            if (strategy.secondHalfPct ?? -.infinity) <= (l.secondHalfPct ?? .infinity) { m.append("behind live in the newer half") }
+        }
+        return m
+    }
+
+    var body: some View {
+        Card {
+            HStack(alignment: .top) {
+                Circle().fill(StrategyColor.of(strategy.id)).frame(width: 10, height: 10).padding(.top, 5)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(strategy.name).font(.headline)
+                    if let d = strategy.desc { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
+                }
+                Spacer()
+                if strategy.isLive { Pill(text: "Real money", color: .gain) }
+                else if missing.isEmpty { Pill(text: "Ready", color: .gain) }
+                else { Pill(text: "Paper test") }
+            }
+            HStack(spacing: 8) {
+                StatTile(label: "Avg per trade", value: Fmt.pct(strategy.avgPct, digits: 0), tone: .tone(strategy.avgPct))
+                StatTile(label: "Trades", value: Fmt.int(strategy.trades), note: strategy.openNow.map { $0 > 0 ? "\(Fmt.int($0)) open" : nil } ?? nil)
+                StatTile(label: "Rugs", value: Fmt.int(strategy.rugs), tone: (strategy.rugs ?? 0) > 0 ? .loss : .primary)
+            }
+            HStack {
+                Text("Older half \(Fmt.pct(strategy.firstHalfPct, digits: 0))")
+                Spacer()
+                Text("Newer half \(Fmt.pct(strategy.secondHalfPct, digits: 0))")
+                Spacer()
+                Text("Won \(Fmt.share(strategy.winPct))")
+            }
+            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            if !strategy.isLive {
+                if !missing.isEmpty {
+                    Text("Not proven yet: " + missing.joined(separator: ", ") + ".")
+                        .font(.caption).foregroundStyle(.orange)
+                }
+                Button {
+                    UIPasteboard.general.string = prompt
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    withAnimation { copied = true }
+                    if let url = URL(string: "claude://") { UIApplication.shared.open(url) }
+                    Task { try? await Task.sleep(nanoseconds: 2_500_000_000); withAnimation { copied = false } }
+                } label: {
+                    Label(copied ? "Copied. Paste it to Claude" : (missing.isEmpty ? "Go live" : "Ask Claude to go live"),
+                          systemImage: copied ? "checkmark" : "paperplane.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .foregroundStyle(copied ? Color.gain : Color.white)
+                        .background(copied ? Color.gain.opacity(0.15) : (missing.isEmpty ? Theme.brand : Color.gray), in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    /// The message the user pastes to Claude. Contains the numbers so Claude can double-check before switching.
+    private var prompt: String {
+        var p = "Solbot: switch REAL MONEY to the strategy \"\(strategy.name)\" (\(strategy.id)). "
+        p += "Lab numbers when I tapped: \(Fmt.int(strategy.trades)) trades, avg \(Fmt.pct(strategy.avgPct, digits: 0)) per trade "
+        p += "(older half \(Fmt.pct(strategy.firstHalfPct, digits: 0)), newer half \(Fmt.pct(strategy.secondHalfPct, digits: 0))), \(Fmt.int(strategy.rugs)) rugs. "
+        if let l = live {
+            p += "Live now: \"\(l.name)\" (\(l.id)), \(Fmt.int(l.trades)) trades, avg \(Fmt.pct(l.avgPct, digits: 0)). "
+        }
+        p += missing.isEmpty ? "The app says it's ready. " : "The app says it's not proven yet (\(missing.joined(separator: ", "))); tell me the risk before switching. "
+        p += "Keep every current limit (20% of the wallet per trade, max 2 open, 40% loss stop, 45-minute limit, rug-score and don't-chase skips)."
+        return p
     }
 }
