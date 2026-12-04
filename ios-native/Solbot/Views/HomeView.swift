@@ -84,7 +84,8 @@ private struct LiveHero: View {
                         .foregroundStyle(header)
                         .background(Color.white.opacity(0.7), in: Capsule())
                 }
-                Text(setUp ? Fmt.usd(live?.walletUsd) : "Not set up")
+                // everything the account is worth now: SOL in the wallet + coins the bot is holding (not just the SOL)
+                Text(setUp ? Fmt.usd(cash?.ready == true ? (cash?.worth ?? live?.walletUsd) : live?.walletUsd) : "Not set up")
                     .font(.system(size: setUp ? 50 : 36, weight: .semibold, design: .rounded))
                     .monospacedDigit().foregroundStyle(Color.white)
                     .lineLimit(1).minimumScaleFactor(0.6)
