@@ -18,6 +18,9 @@ final class FeedStore: ObservableObject {
     /// connection notice. Measured from the first failure (not from the data's age), so reopening the app after an hour
     /// doesn't flash "Last update 53m ago" while the first refresh reconnects.
     @Published private(set) var stale = false
+    /// true from coming back to the app (with numbers older than 15 s) until the first refresh lands: the screen still
+    /// shows the numbers from when the app was left, so Home marks them "Updating…" instead of passing them off as live
+    @Published private(set) var catchingUp = false
     static let staleAfter: TimeInterval = 60
     private var failingSince: Date?
 
@@ -52,6 +55,9 @@ final class FeedStore: ObservableObject {
         guard pollTask == nil else { return }
         failingSince = nil // back in the foreground: failures are counted afresh
         updateStale()
+        catchingUp = lastUpdated.map { Date().timeIntervalSince($0) > 15 } ?? true
+        // a request left hanging when the app went to the background must not block the first refresh back
+        isLoading = false
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -85,6 +91,7 @@ final class FeedStore: ObservableObject {
             error = nil
             failingSince = nil
             isFromCache = false
+            catchingUp = false
             Notifier.process(parsed) // trade alerts (bought / sold / paused)
             if let url = Self.cacheURL { try? data.write(to: url, options: .atomic) }
             updateStale()
@@ -95,6 +102,7 @@ final class FeedStore: ObservableObject {
         } catch {
             self.error = feed == nil ? "Can't reach the bot right now." : "Offline — showing the last update."
             if failingSince == nil { failingSince = Date() }
+            catchingUp = false
             updateStale()
         }
     }
