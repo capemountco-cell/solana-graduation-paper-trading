@@ -1,13 +1,43 @@
 import SwiftUI
 import UIKit
 
-struct LiveView: View {
+/// Activity: real-money trades first, then practice trades, open positions, movers and bot health.
+struct ActivityView: View {
+    init() {}
+
     var body: some View {
-        Screen(title: "Live") { feed in
+        Screen(title: "Activity") { feed in
+            TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.liveTrades, real: true,
+                       empty: feed.live?.isSetUp == true ? "No real trades yet. The bot buys on the next signal." : "Real trading isn't set up.")
+            TradesCard(title: "Practice account", subtitle: "Fake money, real Jupiter prices", trades: feed.paperTrades, real: false,
+                       empty: "No practice trades yet.")
             OpenPositionsCard(feed: feed)
-            ClosedTradesCard(feed: feed)
             MoversCard(movers: feed.movers)
             BotHealthCard(overview: feed.overview)
+        }
+    }
+}
+
+private struct TradesCard: View {
+    var title: String
+    var subtitle: String
+    var trades: [ExecTrade]
+    var real: Bool
+    var empty: String
+
+    var body: some View {
+        let rows = Array(trades.prefix(30))
+        Card(title: title, subtitle: subtitle) {
+            if rows.isEmpty {
+                Text(empty).font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(rows.enumerated()), id: \.offset) { i, t in
+                        ActivityRow(trade: t, real: real)
+                        if i < rows.count - 1 { Divider().padding(.leading, 52) }
+                    }
+                }
+            }
         }
     }
 }
@@ -16,7 +46,7 @@ private struct OpenPositionsCard: View {
     var feed: Feed
 
     var body: some View {
-        Card(title: "Open positions", subtitle: "Paper trades being held right now") {
+        Card(title: "Open positions", subtitle: "Paper positions across all running strategies") {
             if feed.open.isEmpty {
                 Text("Nothing open. The bot buys when a coin is up 20%+ in its first 5–10 minutes.")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -41,37 +71,6 @@ private struct OpenPositionsCard: View {
                             .padding(.vertical, 8)
                             if p.id != feed.open.last?.id { Divider() }
                         }
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct ClosedTradesCard: View {
-    var feed: Feed
-
-    var body: some View {
-        let rows = Array(feed.trades.prefix(20))
-        Card(title: "Closed paper trades", subtitle: "Per $10 trade, all running strategies") {
-            if rows.isEmpty {
-                Text("No closed trades yet.").font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(rows) { t in
-                        HStack(alignment: .firstTextBaseline) {
-                            Circle().fill(StrategyColor.of(t.strategy)).frame(width: 8, height: 8)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(t.symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                Text("\(t.exitReason ?? "closed") · \(Fmt.ago(t.exitTs))")
-                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Spacer(minLength: 8)
-                            Text(Fmt.money(t.pnl10)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                                .foregroundStyle(Color.tone(t.pnl10))
-                        }
-                        .padding(.vertical, 8)
-                        if t.id != rows.last?.id { Divider() }
                     }
                 }
             }
@@ -116,7 +115,7 @@ private struct BotHealthCard: View {
             HStack(spacing: 8) {
                 StatTile(label: "Checks / 10 min", value: Fmt.int(overview.ticks10m),
                          tone: (overview.ticks10m ?? 0) >= 5 ? .gain : .loss)
-                StatTile(label: "Graduations seen", value: Fmt.int(overview.graduations))
+                StatTile(label: "Graduations", value: Fmt.int(overview.graduations))
                 StatTile(label: "SOL", value: Fmt.usd(overview.solUsd))
             }
             Text("Last check \(Fmt.ago(overview.lastTick)).").font(.caption).foregroundStyle(.secondary)

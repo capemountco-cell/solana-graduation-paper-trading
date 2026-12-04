@@ -113,3 +113,13 @@ enum StrategyColor {
         return all[h % all.count]
     }
 }
+
+/// Banking palette: deep green for real money, quiet greys for practice money.
+enum Theme {
+    static let brand = Color(red: 0.059, green: 0.239, blue: 0.180)      // #0F3D2E
+    static let brandHi = Color(red: 0.078, green: 0.353, blue: 0.259)    // #145A42
+    static let mint = Color(red: 0.498, green: 0.878, blue: 0.682)       // #7FE0AE (on dark green)
+    static let ground = Color(.systemGroupedBackground)
+    static let card = Color(.secondarySystemGroupedBackground)
+    static let chip = Color(.tertiarySystemGroupedBackground)
+}

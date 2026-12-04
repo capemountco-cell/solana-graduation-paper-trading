@@ -9,7 +9,8 @@ struct SolbotApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(store)
-                .onAppear { store.start() }
+                .tint(Theme.brand)
+                .task { store.start() }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { store.start() } else if phase == .background { store.stop() }
                 }
@@ -17,17 +18,27 @@ struct SolbotApp: App {
     }
 }
 
+enum AppTab: Hashable { case home, activity, strategies, cashOut }
+
 struct RootView: View {
+    @State private var tab: AppTab = .home
+
+    init() {}
+
     var body: some View {
-        TabView {
-            AccountView()
-                .tabItem { Label("Account", systemImage: "chart.line.uptrend.xyaxis") }
-            LiveView()
-                .tabItem { Label("Live", systemImage: "dot.radiowaves.left.and.right") }
+        TabView(selection: $tab) {
+            HomeView(tab: $tab)
+                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tag(AppTab.home)
+            ActivityView()
+                .tabItem { Label("Activity", systemImage: "list.bullet.rectangle") }
+                .tag(AppTab.activity)
             StrategiesView()
-                .tabItem { Label("Strategies", systemImage: "list.number") }
+                .tabItem { Label("Strategies", systemImage: "chart.bar.xaxis") }
+                .tag(AppTab.strategies)
             CashOutView()
-                .tabItem { Label("Cash out", systemImage: "wallet.pass") }
+                .tabItem { Label("Cash out", systemImage: "arrow.up.circle") }
+                .tag(AppTab.cashOut)
         }
     }
 }

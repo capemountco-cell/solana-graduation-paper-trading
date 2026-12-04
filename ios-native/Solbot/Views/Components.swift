@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Rounded card used for every section.
+/// White rounded card used for every section (bank-app style).
 struct Card<Content: View>: View {
     var title: String?
     var subtitle: String?
@@ -21,7 +21,23 @@ struct Card<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+    }
+}
+
+/// Section heading with an optional trailing pill, e.g. "Practice account  [Fake money]".
+struct SectionHeader: View {
+    var title: String
+    var pill: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.title3.weight(.semibold))
+            Spacer()
+            if let pill { Pill(text: pill) }
+        }
+        .padding(.horizontal, 4)
     }
 }
 
@@ -29,16 +45,20 @@ struct StatTile: View {
     var label: String
     var value: String
     var tone: Color = .primary
+    var note: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             Text(value).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(tone)
-                .lineLimit(1).minimumScaleFactor(0.7)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            if let note {
+                Text(note).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
+            }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Theme.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -79,9 +99,9 @@ struct CopyButton: View {
         } label: {
             Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).padding(.vertical, 10)
+                .padding(.horizontal, 14).padding(.vertical, 11)
                 .foregroundStyle(copied ? Color.gain : Color.white)
-                .background(copied ? Color.gain.opacity(0.15) : Color.accentColor, in: Capsule())
+                .background(copied ? Color.gain.opacity(0.15) : Theme.brand, in: Capsule())
         }
         .buttonStyle(.plain)
         .disabled(value == nil)
@@ -97,7 +117,7 @@ struct CopyRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             HStack(alignment: .center, spacing: 12) {
                 Text(value ?? Fmt.dash)
                     .font(.body.weight(.semibold)).monospaced()
@@ -109,30 +129,65 @@ struct CopyRow: View {
                 Text(hint).font(.caption).foregroundStyle(.secondary)
             }
         }
-        .padding(12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
-/// "● Live · updated 4s ago" — re-renders itself every second without touching the rest of the screen.
-struct FreshnessBadge: View {
+/// "● Updated 4s ago" — redraws itself every second without touching the rest of the screen.
+struct FreshnessPill: View {
+    @EnvironmentObject private var store: FeedStore
+    var onDark = false
+
+    init(onDark: Bool = false) { self.onDark = onDark }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            HStack(spacing: 6) {
+                Circle().fill(dot).frame(width: 7, height: 7)
+                Text(label(ctx.date)).font(.caption.weight(.medium)).monospacedDigit()
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .foregroundStyle(onDark ? Color.white.opacity(0.9) : Color.secondary)
+            .background(onDark ? Color.white.opacity(0.12) : Theme.chip, in: Capsule())
+        }
+    }
+
+    private var dot: Color {
+        if store.error != nil || store.isFromCache { return .orange }
+        return store.lastUpdated == nil ? .orange : Theme.mint
+    }
+
+    private func label(_ now: Date) -> String {
+        guard let t = store.lastUpdated else { return "Connecting…" }
+        if store.error != nil || store.isFromCache { return "Last update \(Fmt.ago(t, now: now))" }
+        return "Updated \(Fmt.ago(t, now: now))"
+    }
+}
+
+/// Offline / first-load message with a Try again button — never an endless spinner.
+struct StatusBanner: View {
     @EnvironmentObject private var store: FeedStore
 
     init() {}
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            HStack(spacing: 6) {
-                Circle().fill(store.error == nil && store.lastUpdated != nil ? Color.gain : Color.orange)
-                    .frame(width: 8, height: 8)
-                Text(store.lastUpdated == nil ? "Connecting…" : "Updated \(Fmt.ago(store.lastUpdated, now: ctx.date))")
-                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        if let msg = store.error {
+            HStack(spacing: 10) {
+                Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
+                Text(msg).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Try again") { Task { await store.refresh() } }
+                    .font(.subheadline.weight(.semibold))
+                    .disabled(store.isLoading)
             }
+            .padding(12)
+            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 }
 
-/// Shared screen scaffold: grouped background, pull to refresh, freshness badge, loading/error states.
+/// Shared scaffold for the list tabs: grouped background, pull to refresh, banner, and a redacted
+/// skeleton (grey bars in the real layout) during the very first load instead of a spinner.
 struct Screen<Content: View>: View {
     var title: String
     @EnvironmentObject private var store: FeedStore
@@ -147,27 +202,26 @@ struct Screen<Content: View>: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    if let msg = store.error, store.feed != nil {
-                        Text(msg).font(.caption).foregroundStyle(.orange)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    StatusBanner()
                     if let feed = store.feed {
                         content(feed)
-                    } else if let msg = store.error {
-                        ContentUnavailableView("Offline", systemImage: "wifi.slash", description: Text(msg))
-                            .padding(.top, 60)
                     } else {
-                        ProgressView("Loading the bot…").padding(.top, 80)
+                        content(.placeholder)
+                            .redacted(reason: .placeholder)
+                            .allowsHitTesting(false)
                     }
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, 16)
+                .padding(.top, 8)
                 .padding(.bottom, 24)
             }
-            .background(Color(.systemGroupedBackground))
+            .scrollContentBackground(.hidden)
+            .background(Theme.ground.ignoresSafeArea())
             .refreshable { await store.refresh() }
             .navigationTitle(title)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { FreshnessBadge() }
+                ToolbarItem(placement: .topBarTrailing) { FreshnessPill() }
             }
         }
     }
