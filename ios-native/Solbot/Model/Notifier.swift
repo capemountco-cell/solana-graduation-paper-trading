@@ -13,6 +13,9 @@ enum Notifier {
     private static let seenKey = "notifier.seen.v1"
     private static let armedKey = "notifier.armed.v1"
     static let practiceKey = "notifier.practice"
+    static let realKey = "notifier.real"
+    /// real-money alerts are on unless the user turned them off; practice alerts are off unless turned on
+    static var realOn: Bool { UserDefaults.standard.object(forKey: realKey) as? Bool ?? true }
 
     static func requestPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
@@ -24,8 +27,9 @@ enum Notifier {
     }
 
     static func process(_ feed: Feed) {
-        let practice = UserDefaults.standard.bool(forKey: practiceKey)
-        let trades = feed.liveTrades.map { ($0, true) } + (practice ? feed.paperTrades.map { ($0, false) } : [])
+        let practice = UserDefaults.standard.bool(forKey: practiceKey), realOnNow = realOn
+        // every trade is remembered either way, so switching a toggle on later never replays old trades
+        let trades = feed.liveTrades.map { ($0, true) } + feed.paperTrades.map { ($0, false) }
         let previous = loadSeen()
         var next: [String: String] = [:]
         for (t, real) in trades {
@@ -33,7 +37,7 @@ enum Notifier {
             next[key] = t.status
             guard let previous else { continue } // first run: remember everything, alert nothing
             let before = previous[key]
-            if before == t.status { continue }
+            if before == t.status || !(real ? realOnNow : practice) { continue }
             if t.isOpen, before == nil {
                 post(id: key + "buy", title: real ? "Bought \(t.symbol)" : "Practice: bought \(t.symbol)",
                      body: [Fmt.usd(t.size) + (real ? " of real money" : " (fake money)"), riskText(t)].compactMap { $0 }.joined(separator: " · "))
@@ -51,7 +55,7 @@ enum Notifier {
         // real trading switched off (the bot pauses itself at the daily / total loss limit)
         if let live = feed.live, live.isSetUp {
             let was = UserDefaults.standard.object(forKey: armedKey) as? Bool
-            if was == true, !live.armed {
+            if was == true, !live.armed, realOn {
                 post(id: "disarmed-\(Int(Date().timeIntervalSince1970))", title: "Real trading paused",
                      body: "The bot stopped buying with real money (loss limit or switched off). Your wallet is untouched.")
             }
