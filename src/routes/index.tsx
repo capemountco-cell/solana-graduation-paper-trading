@@ -1,8 +1,9 @@
+import { Withdraw } from "@/components/solbot/withdraw";
 import { TestAccount } from "@/components/solbot/test-account";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { MotionConfig } from "framer-motion";
-import { ChartLine, ListOrdered, Radio, TrendingUp } from "lucide-react";
+import { ChartLine, ListOrdered, Radio, TrendingUp, Wallet } from "lucide-react";
 
 import { Backtest, HowItWorks } from "@/components/solbot/backtest";
 import { EquityChart } from "@/components/solbot/equity-chart";
@@ -109,6 +110,9 @@ function Index() {
                     <KpiRow feed={feed} size={size} />
                   </section>
                   <TestAccount exec={feed.exec} trades={feed.exec_trades} />
+                  <div id="withdraw" className="scroll-mt-20">
+                    <Withdraw live={feed.exec_live} />
+                  </div>
                   <div
                     id="live"
                     className="grid scroll-mt-20 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
@@ -155,6 +159,7 @@ const TABS = [
   { href: "#live", label: "Live", icon: Radio },
   { href: "#scorecard", label: "Scores", icon: ListOrdered },
   { href: "#backtest", label: "Backtest", icon: ChartLine },
+  { href: "#withdraw", label: "Cash out", icon: Wallet },
 ] as const;
 
 /** Phone-only bottom bar that jumps between the page's sections. */
@@ -164,7 +169,7 @@ function TabBar() {
       aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {TABS.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <a

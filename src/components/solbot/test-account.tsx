@@ -4,6 +4,7 @@ import {
   execBalance,
   fmtMoney,
   fmtPct,
+  fmtShare,
   fmtUsd,
   strategyName,
   toneClass,
@@ -39,7 +40,7 @@ export function TestAccount({ exec, trades }: { exec: ExecAccount | null; trades
       hint={
         live
           ? "Real money: real swaps through Jupiter, mirroring one strategy."
-          : `Fake money priced with real Jupiter quotes: what a real $${exec.size_usd ?? 5} buy and sell would have returned, network fees included. No wallet, no real money.`
+          : "Fake money priced with real Jupiter quotes: what a real buy and sell of the same size would have returned, network fees included. No wallet, no real money."
       }
       right={
         <span
@@ -56,7 +57,10 @@ export function TestAccount({ exec, trades }: { exec: ExecAccount | null; trades
         <p className="text-sm text-muted-foreground">
           Mirrors{" "}
           <span className="font-medium text-foreground">{strategyName(exec.strategy ?? "")}</span>{" "}
-          at ${exec.size_usd ?? 5} a trade, at most 2 at once. Last run <Ago ts={exec.last_run} />.
+          {exec.size_pct !== null
+            ? `with ${fmtShare(exec.size_pct * 100, 0)} of the balance per trade`
+            : `at $${exec.size_usd ?? 5} a trade`}
+          , at most {exec.max_open ?? 2} at once. Last run <Ago ts={exec.last_run} />.
         </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat
