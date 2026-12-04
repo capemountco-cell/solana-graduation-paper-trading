@@ -13,6 +13,18 @@ struct Feed {
     var open: [Position]
     var trades: [PaperTrade]
     var movers: [Mover]
+    var risk: [RiskBucket] = []
+    var riskSkipAt: Int = 6
+}
+
+/// Rug risk score: how many of 8 rug warning signs a coin showed when it signalled (0-8).
+struct RiskBucket: Identifiable {
+    var score: Int
+    var trades: Double?
+    var rugs: Double?
+    var rugPct: Double?
+    var avgPct: Double?
+    var id: Int { score }
 }
 
 struct Overview {
@@ -83,6 +95,8 @@ struct ExecTrade: Identifiable {
     var buyTs: Date?
     var sellTs: Date?
     var exitReason: String?
+    var risk: Int? = nil
+    var riskList: [String] = []
     var isOpen: Bool { ["open", "buying", "selling"].contains(status) }
 }
 
@@ -107,6 +121,8 @@ struct Position: Identifiable {
     var unrealPct: Double?
     var entryTs: Date?
     var liq: Double?
+    var risk: Int? = nil
+    var riskList: [String] = []
 }
 
 struct PaperTrade: Identifiable {
@@ -182,6 +198,8 @@ enum FeedParse {
     }
 
     static func obj(_ v: Any?) -> JSONObject? { v as? JSONObject }
+    static func strings(_ v: Any?) -> [String] { (v as? [Any])?.compactMap { $0 as? String } ?? [] }
+    static func int(_ v: Any?) -> Int? { num(v).map { Int($0) } }
     static func list(_ v: Any?) -> [JSONObject] { (v as? [Any])?.compactMap { $0 as? JSONObject } ?? [] }
 
     static func feed(from data: Data) throws -> Feed {
@@ -226,7 +244,9 @@ enum FeedParse {
                     symbol: str(p["symbol"]) ?? String((str(p["mint"]) ?? "?").prefix(6)),
                     unrealPct: num(p["unreal_pct"]),
                     entryTs: date(p["entry_ts"]),
-                    liq: num(p["liq"])
+                    liq: num(p["liq"]),
+                    risk: int(p["risk_flags"]),
+                    riskList: strings(p["risk_list"])
                 )
             },
             trades: list(root["trades"]).enumerated().map { i, t in
@@ -248,7 +268,13 @@ enum FeedParse {
                     best5Min: num(m["best5_min"]),
                     grad: date(m["grad_ts"])
                 )
-            }
+            },
+            risk: list(root["risk"]).compactMap { r in
+                guard let s = int(r["risk_flags"]) else { return nil }
+                return RiskBucket(score: s, trades: num(r["n"]), rugs: num(r["rugs"]), rugPct: num(r["rug_pct"]),
+                                  avgPct: num(r["avg_adj_pct"]))
+            },
+            riskSkipAt: int(root["risk_skip_at"]) ?? 6
         )
     }
 
@@ -292,7 +318,9 @@ enum FeedParse {
             paperPnl: num(t["paper_pnl_usd"]),
             buyTs: date(t["buy_ts"]),
             sellTs: date(t["sell_ts"]),
-            exitReason: str(t["exit_reason"])
+            exitReason: str(t["exit_reason"]),
+            risk: int(t["risk_flags"]),
+            riskList: strings(t["risk_list"])
         )
     }
 }
