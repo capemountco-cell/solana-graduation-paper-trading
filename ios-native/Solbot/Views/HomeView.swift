@@ -167,113 +167,91 @@ private struct LiveTiles: View {
 
 private struct PracticeSection: View {
     var feed: Feed
-    @AppStorage("practice.expanded") private var expanded = false
+    @AppStorage("practice.expanded.v2") private var expanded = false // folded by default
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button {
-                withAnimation(.snappy) { expanded.toggle() }
-            } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Practice account").font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                    Pill(text: "Fake money")
-                    Spacer()
-                    if !expanded, let paper = feed.paper {
-                        Text(Fmt.money(paper.pnl)).font(.subheadline.weight(.semibold)).monospacedDigit()
-                            .foregroundStyle(Color.tone(paper.pnl))
-                    }
-                    Image(systemName: "chevron.down").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(expanded ? 180 : 0))
-                }
-                .padding(.horizontal, 4)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(expanded ? "Collapse" : "Expand")
+            SectionHeader(title: "Practice account", pill: "Fake money")
             if let paper = feed.paper {
-                if paper.twin { ComparisonCard(paper: paper) }
-                if expanded { details(paper) }
+                Card {
+                    Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+                        HStack(alignment: .bottom) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Balance").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                                Text(Fmt.usd(paper.balance)).font(.system(size: 30, weight: .semibold, design: .rounded))
+                                    .monospacedDigit().foregroundStyle(.primary)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(Fmt.money(paper.pnl)).font(.headline).monospacedDigit().foregroundStyle(Color.tone(paper.pnl))
+                                Text("\(Fmt.pct(paper.returnPct)) since \(Fmt.usd(paper.bankroll, digits: 0))")
+                                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                            }
+                            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                .rotationEffect(.degrees(expanded ? 180 : 0)).padding(.leading, 4).padding(.bottom, 3)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(expanded ? "Hide details" : "Show details")
+                    if expanded { details(paper) }
+                }
             }
         }
     }
 
     @ViewBuilder
     private func details(_ paper: PaperAccount) -> some View {
-        Card {
-            HStack(alignment: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Balance").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                    Text(Fmt.usd(paper.balance)).font(.system(size: 30, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(Fmt.money(paper.pnl)).font(.headline).monospacedDigit().foregroundStyle(Color.tone(paper.pnl))
-                    Text("\(Fmt.pct(paper.returnPct)) since \(Fmt.usd(paper.bankroll, digits: 2))")
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        let series = feed.balanceSeries
+        if series.count > 2 {
+            Chart {
+                ForEach(Array(series.enumerated()), id: \.offset) { _, p in
+                    AreaMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
+                        .foregroundStyle(LinearGradient(colors: [Color.gain.opacity(0.18), .clear],
+                                                        startPoint: .top, endPoint: .bottom))
+                        .interpolationMethod(.monotone)
+                    LineMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
+                        .foregroundStyle(Color.gain)
+                        .interpolationMethod(.monotone)
                 }
             }
-            let series = feed.balanceSeries
-            if series.count > 1 {
-                Chart {
-                    ForEach(Array(series.enumerated()), id: \.offset) { _, p in
-                        AreaMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
-                            .foregroundStyle(LinearGradient(colors: [Color.gain.opacity(0.18), .clear],
-                                                            startPoint: .top, endPoint: .bottom))
-                            .interpolationMethod(.monotone)
-                        LineMark(x: .value("Time", p.date), y: .value("Balance", p.balance))
-                            .foregroundStyle(Color.gain)
-                            .interpolationMethod(.monotone)
-                    }
-                }
-                .chartYScale(domain: .automatic(includesZero: false))
-                .chartXAxis(.hidden)
-                .chartYAxis(.hidden)
-                .frame(height: 70)
-            }
-            HStack(spacing: 8) {
-                mini(Fmt.int(paper.trades), "trades")
-                mini(Fmt.share(paper.winRate), "win rate")
-                mini(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash, "per trade")
-            }
-            Text(paper.twin
-                 ? "Same money you put in, same rules as real money (\(feed.strategyName(paper.strategy))), on real Jupiter prices. No real money."
-                 : "Follows \(feed.strategyName(paper.strategy)) on real Jupiter prices. No real money.")
-                .font(.caption).foregroundStyle(.secondary)
+            .chartYScale(domain: .automatic(includesZero: false))
+            .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
+            .frame(height: 70)
         }
-    }
-
-    private func mini(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(value).font(.headline).monospacedDigit()
-            Text(label).font(.caption).foregroundStyle(.secondary)
+        HStack(spacing: 8) {
+            mini(Fmt.int(paper.trades), "trades")
+            mini(Fmt.share(paper.winRate), "win rate")
+            mini(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash, "per trade")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-/// Real money vs its practice twin over the same period (same starting money, same rules): the gap is what real
-/// trading costs (slower fills, fees, price impact).
-private struct ComparisonCard: View {
-    var paper: PaperAccount
-
-    var body: some View {
-        Card {
+        if paper.twin {
+            Divider()
             HStack(spacing: 10) {
                 side("Real money", paper.livePnlSince, paper.liveTradesSince, tint: Theme.brand)
-                Divider()
-                side("Practice twin", paper.pnl, paper.trades, tint: .secondary)
+                side("Practice", paper.pnl, paper.trades, tint: .secondary)
             }
             Text("Same money and rules since \(Fmt.clock(paper.since)). The gap is what real trading costs: slower fills, fees, price impact.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        } else {
+            Text("Follows \(feed.strategyName(paper.strategy)) on real Jupiter prices. No real money.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private func side(_ label: String, _ pnl: Double?, _ trades: Double?, tint: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label).font(.caption.weight(.semibold)).foregroundStyle(tint)
-            Text(Fmt.money(pnl ?? 0)).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(Color.tone(pnl))
-            Text("\(Fmt.int(trades ?? 0)) trades").font(.caption).foregroundStyle(.secondary)
+            Text(Fmt.money(pnl ?? 0)).font(.headline).monospacedDigit().foregroundStyle(Color.tone(pnl))
+            Text("\(Fmt.int(trades ?? 0)) trades").font(.caption2).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func mini(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value).font(.headline).monospacedDigit()
+            Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
