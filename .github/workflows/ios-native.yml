@@ -1,0 +1,37 @@
+name: Build native iOS app
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ios-native/**", ".github/workflows/ios-native.yml"]
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        working-directory: ios-native
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build unsigned app (Swift / SwiftUI)
+        working-directory: ios-native
+        run: |
+          set -o pipefail
+          xcodebuild -project Solbot.xcodeproj -target Solbot -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Release-iphoneos/Solbot.app || { grep -E "error:" -A3 build.log | head -80; exit 1; }
+      - name: Package IPA
+        working-directory: ios-native
+        run: |
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/Solbot.app Payload/
+          zip -qry Solbot.ipa Payload
+          ls -la Solbot.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Solbot-native-ipa
+          path: ios-native/Solbot.ipa
