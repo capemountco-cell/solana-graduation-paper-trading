@@ -148,6 +148,8 @@ struct LiveAccount {
     var wins: Double?
     var open: Double?
     var pnl: Double?
+    /// total $ that went into closed real trades (what was put at risk to make `pnl`)
+    var risked: Double? = nil
 
     var isSetUp: Bool { walletAddress != nil }
     /// Profit above the deposit that can be sent out (never negative), in dollars and SOL.
@@ -415,7 +417,8 @@ enum FeedParse {
             trades: num(e["trades"]),
             wins: num(e["wins"]),
             open: num(e["open"]),
-            pnl: num(e["pnl_usd"])
+            pnl: num(e["pnl_usd"]),
+            risked: num(e["risked_usd"])
         )
     }
 

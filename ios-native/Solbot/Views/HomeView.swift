@@ -139,8 +139,16 @@ private struct LiveTiles: View {
             tile(label: "Real trades", value: Fmt.int(live?.trades ?? 0),
                  note: (live?.open ?? 0) > 0 ? "\(Fmt.int(live?.open)) open now" : "Next one on the next signal")
             tile(label: "Real P&L", value: Fmt.money(live?.pnl ?? 0), tone: .tone(live?.pnl),
-                 note: stopNote)
+                 note: pnlNote)
         }
+    }
+
+    /// what the profit means: return on the money that went into trades, and on the money put in
+    private var pnlNote: String {
+        guard let pnl = live?.pnl, let risked = live?.risked, risked > 0 else { return stopNote }
+        var parts = ["\(Fmt.pct(pnl / risked * 100, digits: 0)) on \(Fmt.usd(risked, digits: 0)) traded"]
+        if let put = cash?.putIn, put > 0 { parts.append("\(Fmt.pct(pnl / put * 100, digits: 1)) on your \(Fmt.usd(put, digits: 0))") }
+        return parts.joined(separator: " · ")
     }
 
     /// the bot stops real trading when closed trades have lost 40% of the money put in
