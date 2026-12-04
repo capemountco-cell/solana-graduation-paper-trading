@@ -10,7 +10,7 @@ struct CashOutView: View {
         Screen(title: "Cash out") { feed in
             let live = feed.live
             if let live, live.isSetUp {
-                LiveSummary(live: live)
+                AvailableCard(live: live)
                 CopyRow(
                     label: "Amount to send (SOL)",
                     value: Fmt.sol(live.withdrawableSol),
@@ -35,25 +35,21 @@ struct CashOutView: View {
     }
 }
 
-private struct LiveSummary: View {
+private struct AvailableCard: View {
     var live: LiveAccount
 
     var body: some View {
-        Card {
-            HStack {
-                Text("Live account").font(.headline)
-                Spacer()
-                Pill(text: live.armed ? "Live · real money" : "Off", color: live.armed ? .loss : .secondary)
-            }
-            HStack(spacing: 8) {
-                StatTile(label: "Wallet value", value: Fmt.usd(live.walletUsd))
-                StatTile(label: "Deposited", value: Fmt.usd(live.deposit))
-            }
-            StatTile(label: "Profit you can take out", value: Fmt.usd(live.withdrawableUsd),
-                     tone: (live.withdrawableUsd ?? 0) > 0 ? .gain : .primary)
-            Text("\(Fmt.int(live.trades)) real trades · \(Fmt.money(live.pnl)) closed P&L. You send funds yourself from Phantom; the bot never moves money out.")
-                .font(.caption).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Available to take out").font(.subheadline.weight(.medium)).foregroundStyle(Color.white.opacity(0.8))
+            Text(Fmt.usd(live.withdrawableUsd))
+                .font(.system(size: 44, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(Color.white)
+            Text("Wallet \(Fmt.usd(live.walletUsd)) · deposited \(Fmt.usd(live.deposit)) · \(live.armed ? "trading live" : "paused")")
+                .font(.footnote.weight(.semibold)).foregroundStyle(Theme.mint)
         }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.brand, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
@@ -62,32 +58,33 @@ private struct ExchangeField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Your exchange's SOL deposit address (Coinbase, Kraken…)").font(.caption).foregroundStyle(.secondary)
+            Text("Your exchange's SOL deposit address (Coinbase, Kraken…)").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 TextField("Paste it once; it stays on this phone", text: $address)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .padding(10)
-                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(Theme.chip, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 CopyButton(value: address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil
                     : address.trimmingCharacters(in: .whitespacesAndNewlines), label: "exchange address")
             }
         }
-        .padding(12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(14)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
 private struct Steps: View {
     var body: some View {
-        Card(title: "How to send it to your bank") {
-            VStack(alignment: .leading, spacing: 8) {
+        Card(title: "Send it to your bank") {
+            VStack(alignment: .leading, spacing: 10) {
                 step(1, "Open Phantom on the bot wallet → Send → SOL.")
                 step(2, "Paste your exchange address and the amount (copy buttons above). Choose the Solana network.")
                 step(3, "Send a tiny test first, then the rest. It arrives in seconds.")
                 step(4, "On the exchange: sell for USD, then withdraw to your bank (ACH is usually free, 1–3 days).")
             }
+            Text("The bot never moves money out; you send it yourself.").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -96,12 +93,12 @@ private struct SetupCard: View {
     var deposit: Double?
 
     var body: some View {
-        Card(title: "Live trading isn't set up yet", subtitle: "Nothing real is traded. The paper account keeps running either way.") {
-            VStack(alignment: .leading, spacing: 8) {
+        Card(title: "Real money isn't set up", subtitle: "The practice account keeps running either way.") {
+            VStack(alignment: .leading, spacing: 10) {
                 step(1, "In Phantom, add a new account used only for the bot.")
                 step(2, "Copy that account's private key (Settings → Manage Accounts → Show Private Key) and add it yourself in Supabase → Edge Functions → Secrets as SOLBOT_WALLET_KEY. Never paste it in a chat. The private key is not the wallet address.")
                 step(3, "Send \(Fmt.usd(deposit ?? 10, digits: 0)) of SOL to that account's address.")
-                step(4, "Tell Claude \"go live\". This screen then shows the wallet, the profit and the copy buttons.")
+                step(4, "Tell Claude \"go live\".")
             }
         }
     }
@@ -110,8 +107,8 @@ private struct SetupCard: View {
 @ViewBuilder
 private func step(_ n: Int, _ text: String) -> some View {
     HStack(alignment: .top, spacing: 10) {
-        Text("\(n)").font(.caption.weight(.bold)).frame(width: 22, height: 22)
-            .background(Color.accentColor.opacity(0.15), in: Circle()).foregroundStyle(Color.accentColor)
+        Text("\(n)").font(.caption.weight(.bold)).frame(width: 24, height: 24)
+            .background(Color.gain.opacity(0.15), in: Circle()).foregroundStyle(Theme.brand)
         Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
     }
 }

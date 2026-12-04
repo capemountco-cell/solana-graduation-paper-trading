@@ -320,3 +320,26 @@ extension Feed {
         return out.map { (date: $0.0, balance: $0.1) }
     }
 }
+
+extension Feed {
+    /// Stand-in content drawn redacted (grey bars) while the very first load is in flight.
+    static let placeholder: Feed = {
+        let t = (0..<5).map { i in
+            ExecTrade(id: "p\(i)", symbol: "Loading", status: "closed", size: 100, pnl: 1.23, paperPnl: nil,
+                      buyTs: Date(), sellTs: Date(), exitReason: "trailing stop")
+        }
+        return Feed(
+            generated: Date(),
+            overview: Overview(solUsd: 70, graduations: 900, ticks10m: 10, lastTick: Date(), safetyChecked: nil, safetyPassed: nil),
+            paper: PaperAccount(strategy: "momentum_trail_vol", bankroll: 500, pnl: 40, trades: 34, wins: 14, open: 1,
+                                sizePct: 0.2, maxOpen: 10, lastRun: Date(), paperSameTrades: 80, realSameTrades: 40),
+            paperTrades: t,
+            live: LiveAccount(armed: true, deposit: 10, walletUsd: 10, walletAddress: "loading", solUsd: 70,
+                              trades: 0, wins: 0, open: 0, pnl: 0),
+            liveTrades: [],
+            strategies: [Strategy(id: "momentum_trail_vol", name: "Momentum trail", desc: "Loading strategy", trades: 20,
+                                  winRate: 40, totalPnl: 10, avgPnl: 0.5, ciLow: -1, ciHigh: 2, active: true, focus: true)],
+            open: [], trades: [], movers: []
+        )
+    }()
+}

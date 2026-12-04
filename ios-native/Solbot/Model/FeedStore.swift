@@ -1,18 +1,41 @@
 import Foundation
 import SwiftUI
 
-/// Polls the public feed every 10 seconds while the app is active.
+/// Loads the feed: shows the last saved copy instantly on launch, then refreshes every 10 s while active.
+/// Never spins forever: a failed request leaves the saved numbers on screen and offers Try again.
 @MainActor
 final class FeedStore: ObservableObject {
-    static let feedURL = URL(string: "https://qxicmbqqyedtggaowvrr.supabase.co/functions/v1/solbot-api")!
+    static let feedURL = URL(string: "https://qxicmbqqyedtggaowvrr.supabase.co/functions/v1/solbot-api?lite=1")!
     static let pollSeconds: UInt64 = 10
 
     @Published private(set) var feed: Feed?
     @Published private(set) var lastUpdated: Date?
     @Published private(set) var error: String?
     @Published private(set) var isLoading = false
+    /// true while showing the copy saved on the phone (before the first live refresh succeeds)
+    @Published private(set) var isFromCache = false
 
     private var pollTask: Task<Void, Never>?
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.timeoutIntervalForRequest = 12
+        c.timeoutIntervalForResource = 20
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        c.waitsForConnectivity = false
+        return URLSession(configuration: c)
+    }()
+
+    private static var cacheURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("solbot-feed.json")
+    }
+
+    init() {
+        if let url = Self.cacheURL, let data = try? Data(contentsOf: url), let saved = try? FeedParse.feed(from: data) {
+            feed = saved
+            isFromCache = true
+            lastUpdated = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        }
+    }
 
     func start() {
         guard pollTask == nil else { return }
@@ -30,12 +53,13 @@ final class FeedStore: ObservableObject {
     }
 
     func refresh() async {
+        if isLoading { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            var req = URLRequest(url: Self.feedURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+            var req = URLRequest(url: Self.feedURL)
             req.setValue("application/json", forHTTPHeaderField: "Accept")
-            let (data, resp) = try await URLSession.shared.data(for: req)
+            let (data, resp) = try await session.data(for: req)
             if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }
@@ -43,10 +67,14 @@ final class FeedStore: ObservableObject {
             feed = parsed
             lastUpdated = Date()
             error = nil
+            isFromCache = false
+            if let url = Self.cacheURL { try? data.write(to: url, options: .atomic) }
         } catch is CancellationError {
-            // app went to the background mid-request
+            // went to the background mid-request
+        } catch let e as URLError where e.code == .cancelled {
+            // superseded request
         } catch {
-            self.error = feed == nil ? "Can't reach the bot right now. Pull to retry." : "Offline — showing the last update."
+            self.error = feed == nil ? "Can't reach the bot right now." : "Offline — showing the last update."
         }
     }
 }
