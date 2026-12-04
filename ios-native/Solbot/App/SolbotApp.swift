@@ -41,7 +41,7 @@ struct RootView: View {
                 .tabItem { Label("Activity", systemImage: "list.bullet.rectangle") }
                 .tag(AppTab.activity)
             StrategiesView()
-                .tabItem { Label("Strategies", systemImage: "chart.bar.xaxis") }
+                .tabItem { Label("Lab", systemImage: "flask.fill") }
                 .tag(AppTab.strategies)
             CashOutView()
                 .tabItem { Label("Cash out", systemImage: "arrow.up.circle") }
