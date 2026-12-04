@@ -22,6 +22,37 @@ struct Feed {
     /// plain-English summaries of the Lab (written hourly by an AI model from the numbers)
     var labOverall: String? = nil
     var labNotes: [String: String] = [:]
+    /// cash-out check: SOL price now, money put in, and the result split into trading vs SOL's price
+    var cashout: CashOutCheck? = nil
+}
+
+/// "Cash out now?" numbers (real-money wallet). Money put in = the wallet's SOL when the bot started (at that day's
+/// price) plus later deposits, minus withdrawals. The result splits into what trading did and what SOL's price did.
+struct CashOutCheck {
+    var solUsd: Double?
+    var solChange24h: Double?
+    var solHigh24h: Double?
+    var solLow24h: Double?
+    var start: Date?
+    var putIn: Double?
+    var putInSol: Double?
+    var deposits: Double?
+    var worth: Double?
+    var openUsd: Double?
+    var openTrades: Double?
+    var total: Double?
+    var trading: Double?
+    var solEffect: Double?
+    var breakevenSol: Double?
+    var avgInSol: Double?
+
+    var ready: Bool { (putIn ?? 0) > 0 && worth != nil && solUsd != nil }
+    /// profit above what was put in (never negative): what can be taken out while the original money keeps trading
+    var profitUsd: Double? { total.map { max(0, $0) } }
+    var profitSol: Double? {
+        guard let p = profitUsd, let s = solUsd, s > 0 else { return nil }
+        return p / s
+    }
 }
 
 /// A running strategy in the Lab: paper results since Dec 3 (rugs count as -100%), split into an older and a newer half.
@@ -337,7 +368,15 @@ enum FeedParse {
                                    firstHalfPct: num(r["first_half_pct"]), secondHalfPct: num(r["second_half_pct"]), openNow: num(r["open_now"]))
             },
             labOverall: str(obj(root["lab_explain"])?["overall"] ?? nil),
-            labNotes: (obj(obj(root["lab_explain"])?["strategies"]) ?? [:]).compactMapValues { str($0) }
+            labNotes: (obj(obj(root["lab_explain"])?["strategies"]) ?? [:]).compactMapValues { str($0) },
+            cashout: obj(root["cashout"]).map { c in
+                CashOutCheck(solUsd: num(c["sol_usd"]), solChange24h: num(c["sol_chg24_pct"]), solHigh24h: num(c["sol_high24"]),
+                             solLow24h: num(c["sol_low24"]), start: date(c["start_ts"]), putIn: num(c["put_usd"]),
+                             putInSol: num(c["put_sol"]), deposits: num(c["deposits"]), worth: num(c["worth_usd"]),
+                             openUsd: num(c["open_usd"]), openTrades: num(c["open_trades"]), total: num(c["total_usd"]),
+                             trading: num(c["trading_usd"]), solEffect: num(c["sol_effect_usd"]),
+                             breakevenSol: num(c["breakeven_sol_usd"]), avgInSol: num(c["avg_in_sol_usd"]))
+            }
         )
     }
 

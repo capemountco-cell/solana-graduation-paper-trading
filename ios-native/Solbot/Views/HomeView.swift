@@ -16,7 +16,7 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    LiveHero(live: feed.live, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
+                    LiveHero(live: feed.live, cash: feed.cashout, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
                     VStack(spacing: 22) {
                         LiveTiles(live: feed.live)
                             .padding(.top, -52)
@@ -58,6 +58,7 @@ struct HomeView: View {
 
 private struct LiveHero: View {
     var live: LiveAccount?
+    var cash: CashOutCheck?
     var onCashOut: () -> Void
     var onAddFunds: () -> Void
 
@@ -77,6 +78,11 @@ private struct LiveHero: View {
                     .monospacedDigit().foregroundStyle(Color.white)
                     .lineLimit(1).minimumScaleFactor(0.6)
                 Text(subline).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.mint)
+                if setUp, let cash, let sol = cash.solUsd {
+                    Text("SOL \(Fmt.usd(sol)) · \(Fmt.pct(cash.solChange24h)) today")
+                        .font(.caption.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(Color.white.opacity(0.75))
+                }
             }
             HStack(spacing: 10) {
                 Button(action: onCashOut) {
@@ -112,6 +118,9 @@ private struct LiveHero: View {
 
     private var subline: String {
         guard let live, live.isSetUp else { return "Add a wallet to trade real money" }
+        if let cash, cash.ready {
+            return "\(Fmt.money(cash.total)) if you cash out now · put in \(Fmt.usd(cash.putIn))"
+        }
         let change: Double? = {
             guard let w = live.walletUsd, let d = live.deposit else { return nil }
             return w - d
