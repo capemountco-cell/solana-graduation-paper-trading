@@ -1,9 +1,16 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct SolbotApp: App {
     @StateObject private var store = FeedStore()
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
+        Notifier.registerBackground()
+        Notifier.requestPermission()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -12,7 +19,7 @@ struct SolbotApp: App {
                 .tint(Theme.brand)
                 .task { store.start() }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { store.start() } else if phase == .background { store.stop() }
+                    if phase == .active { store.start() } else if phase == .background { store.stop(); Notifier.scheduleBackground() }
                 }
         }
     }
