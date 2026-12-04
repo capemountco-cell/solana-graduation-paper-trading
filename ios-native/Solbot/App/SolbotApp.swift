@@ -42,6 +42,9 @@ struct RootView: View {
             CashOutView().tag(AppTab.cashOut)
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
+        // page-style TabView otherwise leaves a plain white strip behind the status bar; each page's own
+        // navigation bar / header colour now runs up to the top of the screen
+        .ignoresSafeArea(edges: .top)
         .safeAreaInset(edge: .bottom) { BottomBar(tab: $tab) }
         .sheet(isPresented: $showLab) {
             StrategiesView()
