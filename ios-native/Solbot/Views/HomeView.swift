@@ -222,7 +222,10 @@ struct ActivityRow: View {
                 .frame(width: 40, height: 40)
                 .background(chip, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(trade.symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(trade.symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    RiskBadge(score: trade.risk, flags: trade.riskList)
+                }
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)

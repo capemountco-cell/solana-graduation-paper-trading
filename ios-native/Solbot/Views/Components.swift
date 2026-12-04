@@ -226,3 +226,121 @@ struct Screen<Content: View>: View {
         }
     }
 }
+
+// MARK: - Rug risk score
+
+/// Plain-English names for the 8 rug warning signs the bot scores at every signal.
+enum RiskFlag {
+    static let all: [(id: String, title: String, detail: String)] = [
+        ("tiny_trades", "Lots of tiny trades", "Average trade under $27: usually bots faking activity."),
+        ("thin_volume", "Thin volume", "5-minute volume below 1.2x the pool's liquidity."),
+        ("whale", "Whale holder", "One wallet holds more than 4.35% of the coin."),
+        ("copycat", "Copycat name", "Another coin with the same name launched in the last 24 hours."),
+        ("rugcheck", "RugCheck warning", "RugCheck's risk score is above its minimum."),
+        ("few_holders", "Few holders", "Fewer than 282 holders."),
+        ("off_high", "Off its high", "Already 10%+ below its high since launch."),
+        ("few_sellers", "Few sellers", "Fewer than 321 sells in 5 minutes (selling may be blocked)."),
+    ]
+    static func title(_ id: String) -> String { all.first { $0.id == id }?.title ?? id }
+    static func color(_ score: Int, skipAt: Int = 6) -> Color {
+        if score >= skipAt { return .loss }
+        if score >= 3 { return .orange }
+        return .gain
+    }
+}
+
+/// "Risk 2/8" pill; tap to see which warning signs the coin showed.
+struct RiskBadge: View {
+    var score: Int?
+    var flags: [String]
+    @State private var showing = false
+
+    init(score: Int?, flags: [String]) {
+        self.score = score
+        self.flags = flags
+    }
+
+    var body: some View {
+        if let score {
+            Button { showing = true } label: {
+                Text("Risk \(score)/8")
+                    .font(.caption2.weight(.bold)).monospacedDigit()
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .foregroundStyle(RiskFlag.color(score))
+                    .background(RiskFlag.color(score).opacity(0.14), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Rug risk \(score) of 8")
+            .popover(isPresented: $showing) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Rug risk \(score) of 8").font(.headline)
+                    if flags.isEmpty {
+                        Text("No warning signs at the time of the signal.").font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(flags, id: \.self) { f in
+                            Label(RiskFlag.title(f), systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline).foregroundStyle(.primary)
+                        }
+                    }
+                    Text("The bot skips real-money buys at 6 or more.").font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(16)
+                .frame(minWidth: 240, alignment: .leading)
+                .presentationCompactAdaptation(.popover)
+            }
+        }
+    }
+}
+
+/// How the rug risk score has worked so far: rugs and average result per score, and what gets skipped.
+struct RiskScoreCard: View {
+    var buckets: [RiskBucket]
+    var skipAt: Int
+
+    var body: some View {
+        Card(title: "Rug risk score", subtitle: "8 warning signs checked on every signal. Real money skips \(skipAt)+.") {
+            if buckets.isEmpty {
+                Text("No scored trades yet.").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                VStack(spacing: 0) {
+                    HStack {
+                        Text("Score").frame(width: 56, alignment: .leading)
+                        Text("Trades").frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("Rugged").frame(maxWidth: .infinity, alignment: .trailing)
+                        Text("Avg result").frame(maxWidth: .infinity, alignment: .trailing)
+                    }
+                    .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .padding(.bottom, 6)
+                    ForEach(buckets) { b in
+                        HStack {
+                            Text("\(b.score)/8").font(.subheadline.weight(.semibold)).monospacedDigit()
+                                .foregroundStyle(RiskFlag.color(b.score, skipAt: skipAt))
+                                .frame(width: 56, alignment: .leading)
+                            Text(Fmt.int(b.trades)).frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(Fmt.share(b.rugPct)).frame(maxWidth: .infinity, alignment: .trailing)
+                            Text(Fmt.pct(b.avgPct, digits: 0)).foregroundStyle(Color.tone(b.avgPct))
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                        .font(.subheadline).monospacedDigit()
+                        .padding(.vertical, 5)
+                        .opacity(b.score >= skipAt ? 0.6 : 1)
+                    }
+                }
+            }
+            DisclosureGroup("What the 8 signs are") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(RiskFlag.all, id: \.id) { f in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(f.title).font(.subheadline.weight(.semibold))
+                            Text(f.detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.top, 6)
+            }
+            .font(.subheadline.weight(.semibold))
+            Text("Benchmark strategy trades. Rugs count as a total loss in the average.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}

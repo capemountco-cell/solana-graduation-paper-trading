@@ -57,7 +57,10 @@ private struct OpenPositionsCard: View {
                             HStack {
                                 Circle().fill(StrategyColor.of(p.strategy)).frame(width: 8, height: 8)
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(p.symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                    HStack(spacing: 6) {
+                                        Text(p.symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                        RiskBadge(score: p.risk, flags: p.riskList)
+                                    }
                                     Text(feed.strategyName(p.strategy)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()

@@ -15,6 +15,7 @@ struct StrategiesView: View {
                 Text("All (\(feed.strategies.count))").tag(true)
             }
             .pickerStyle(.segmented)
+            RiskScoreCard(buckets: feed.risk, skipAt: feed.riskSkipAt)
             ForEach(shown.sorted { ($0.totalPnl ?? -.infinity) > ($1.totalPnl ?? -.infinity) }) { s in
                 StrategyCard(strategy: s, mirrored: s.id == feed.paper?.strategy)
             }

@@ -17,8 +17,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.capemount.solbot
         PRODUCT_NAME: Solbot
-        MARKETING_VERSION: "2.1"
-        CURRENT_PROJECT_VERSION: "2"
+        MARKETING_VERSION: "2.2"
+        CURRENT_PROJECT_VERSION: "3"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Solbot
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
