@@ -14,10 +14,13 @@ struct HomeView: View {
     var body: some View {
         let feed = store.feed ?? .placeholder
         let loading = store.feed == nil
+        // header colour: green while in profit (cash-out vs money put in), near-black otherwise; fades between them
+        let up = Self.inProfit(feed)
+        let header = up ? Theme.brand : Theme.night
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    LiveHero(live: feed.live, cash: feed.cashout, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
+                    LiveHero(live: feed.live, cash: feed.cashout, up: up, header: header, onCashOut: { tab = .cashOut }, onAddFunds: { showAddFunds = true })
                     VStack(spacing: 22) {
                         LiveTiles(live: feed.live, cash: feed.cashout, trades: feed.shownLiveTrades)
                             .padding(.top, -52)
@@ -43,11 +46,18 @@ struct HomeView: View {
                 if store.stale { ToolbarItem(placement: .topBarTrailing) { FreshnessPill(onDark: true) } }
             }
             .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.brand, for: .navigationBar)
+            .toolbarBackground(header, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .sheet(isPresented: $showAddFunds) { AddFundsSheet(live: feed.live) }
         }
+        .animation(.easeInOut(duration: 1.6), value: up)
+    }
+
+    /// in profit = cashing out now would return more than was put in (falls back to the real P&L before that is known)
+    static func inProfit(_ feed: Feed) -> Bool {
+        if let c = feed.cashout, c.ready, let t = c.total { return t >= 0 }
+        return (feed.live?.pnl ?? 0) >= 0
     }
 }
 
@@ -56,6 +66,8 @@ struct HomeView: View {
 private struct LiveHero: View {
     var live: LiveAccount?
     var cash: CashOutCheck?
+    var up = true
+    var header: Color = Theme.brand
     var onCashOut: () -> Void
     var onAddFunds: () -> Void
 
@@ -67,14 +79,14 @@ private struct LiveHero: View {
                 if !(live?.armed == true && setUp) {
                     Text(badge).font(.caption2.weight(.bold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .foregroundStyle(Theme.brand)
+                        .foregroundStyle(header)
                         .background(Color.white.opacity(0.7), in: Capsule())
                 }
                 Text(setUp ? Fmt.usd(live?.walletUsd) : "Not set up")
                     .font(.system(size: setUp ? 50 : 36, weight: .semibold, design: .rounded))
                     .monospacedDigit().foregroundStyle(Color.white)
                     .lineLimit(1).minimumScaleFactor(0.6)
-                Text(subline).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.mint)
+                Text(subline).font(.subheadline.weight(.semibold)).foregroundStyle(up ? Theme.mint : Theme.lossOnDark)
                 if setUp, let cash, let sol = cash.solUsd {
                     Text("SOL \(Fmt.usd(sol)) · \(Fmt.pct(cash.solChange24h)) today")
                         .font(.caption.weight(.semibold)).monospacedDigit()
@@ -86,7 +98,7 @@ private struct LiveHero: View {
                     Label(setUp ? "Cash out" : "Set up", systemImage: setUp ? "arrow.up" : "gearshape")
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.brand)
+                        .foregroundStyle(header)
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
@@ -98,9 +110,9 @@ private struct LiveHero: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // green only behind the hero (it scrolls with it); the tall strip above fills the pull-to-refresh overscroll
         .background(alignment: .top) {
-            Theme.brand.frame(height: 1200).offset(y: -1199)
+            header.frame(height: 1200).offset(y: -1199)
         }
-        .background(Theme.brand)
+        .background(header)
     }
 
     private var badge: String {
