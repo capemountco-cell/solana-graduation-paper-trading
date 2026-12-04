@@ -63,12 +63,12 @@ private struct LiveHero: View {
         let setUp = live?.isSetUp ?? false
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
-                    Text("Real money").font(.subheadline.weight(.medium)).foregroundStyle(Color.white.opacity(0.82))
+                // only shown when something is off: trading live is the normal state and needs no label
+                if !(live?.armed == true && setUp) {
                     Text(badge).font(.caption2.weight(.bold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .foregroundStyle(Theme.brand)
-                        .background(live?.armed == true && setUp ? Theme.mint : Color.white.opacity(0.7), in: Capsule())
+                        .background(Color.white.opacity(0.7), in: Capsule())
                 }
                 Text(setUp ? Fmt.usd(live?.walletUsd) : "Not set up")
                     .font(.system(size: setUp ? 50 : 36, weight: .semibold, design: .rounded))
