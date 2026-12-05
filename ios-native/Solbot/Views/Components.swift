@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// White rounded card used for every section (bank-app style).
+/// Ember card: charcoal surface, 1px hairline border, 18pt corners, no shadow.
 struct Card<Content: View>: View {
     var title: String?
     var subtitle: String?
@@ -10,10 +10,10 @@ struct Card<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.subheadline).foregroundStyle(Theme.sub)
                     if let subtitle {
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                        Text(subtitle).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.muted)
                     }
                 }
             }
@@ -21,21 +21,86 @@ struct Card<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+        .emberSurface()
     }
 }
 
-/// Section heading with an optional trailing pill, e.g. "Practice account  [Fake money]".
+extension View {
+    /// the charcoal card surface with its hairline border
+    func emberSurface(radius: CGFloat = 18, fill: Color = Theme.card, stroke: Color = Theme.border) -> some View {
+        background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(stroke, lineWidth: 1))
+    }
+}
+
+/// Small monospaced caption used for every secondary figure ("avg per trade · 55 trades").
+struct Mono: View {
+    var text: String
+    var color: Color = Theme.muted
+    var size: CGFloat = 11
+    init(_ text: String, color: Color = Theme.muted, size: CGFloat = 11) { self.text = text; self.color = color; self.size = size }
+    var body: some View {
+        Text(text).font(.system(size: size, design: .monospaced)).foregroundStyle(color).monospacedDigit()
+    }
+}
+
+/// Page header from the Ember layout: breadcrumb row (icon · page · right accessory), then a big title
+/// whose second half is grey ("Friday Dec 5", "Trades today").
+struct EmberHeader<Trailing: View>: View {
+    var icon: String
+    var crumb: String
+    var title: String
+    var grey: String?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(size: 13, weight: .medium))
+                Text(crumb).font(.subheadline)
+                Spacer()
+                trailing
+            }
+            .foregroundStyle(Theme.muted)
+            .frame(minHeight: 28)
+            (Text(title).foregroundColor(Theme.text) + Text(grey.map { " " + $0 } ?? "").foregroundColor(Theme.faint))
+                .font(.system(size: 40, weight: .medium))
+                .tracking(-1.2)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension EmberHeader where Trailing == EmptyView {
+    init(icon: String, crumb: String, title: String, grey: String?) {
+        self.init(icon: icon, crumb: crumb, title: title, grey: grey) { EmptyView() }
+    }
+}
+
+/// "● Live · 11 AM–12 AM" style status: coloured dot plus mono label.
+struct DotLabel: View {
+    var text: String
+    var color: Color
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Mono(text, color: color, size: 12)
+        }
+    }
+}
+
+/// Section heading in the Ember list style: small mono label left, optional mono label right.
 struct SectionHeader: View {
     var title: String
     var pill: String?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.title3.weight(.semibold))
+            Mono(title, size: 12)
             Spacer()
-            if let pill { Pill(text: pill) }
+            if let pill { Mono(pill, size: 12) }
         }
         .padding(.horizontal, 4)
     }
@@ -44,34 +109,131 @@ struct SectionHeader: View {
 struct StatTile: View {
     var label: String
     var value: String
-    var tone: Color = .primary
+    var tone: Color = Theme.text
     var note: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            Text(value).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(tone)
+            Text(label).font(.footnote).foregroundStyle(Theme.sub)
+            Text(value).font(.system(size: 22, weight: .semibold)).monospacedDigit().foregroundStyle(tone)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            if let note {
-                Text(note).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
-            }
+            if let note { Mono(note).lineLimit(2) }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .emberSurface(radius: 14, fill: Theme.chip, stroke: Theme.borderHi)
     }
 }
 
+/// Big Ember stat card: label, large figure, mono note ("Open trades 00 · up to …").
+struct BigStat: View {
+    var label: String
+    var value: String
+    var tone: Color = Theme.text
+    var note: String?
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.footnote).foregroundStyle(Theme.sub)
+            Text(value).font(.system(size: 30, weight: .semibold)).monospacedDigit().foregroundStyle(tone)
+                .lineLimit(1).minimumScaleFactor(0.5)
+            if let note { Mono(note).lineLimit(2).fixedSize(horizontal: false, vertical: true) }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .emberSurface(radius: 16)
+    }
+}
+
+/// Solid mono tag ("NEW", "LIVE 5%") or a soft pill.
 struct Pill: View {
     var text: String
-    var color: Color = .secondary
+    var color: Color = Theme.muted
+    var solid = false
 
     var body: some View {
         Text(text)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 10).padding(.vertical, 4)
-            .foregroundStyle(color)
-            .background(color.opacity(0.12), in: Capsule())
+            .font(.system(size: 10, weight: .semibold, design: .monospaced))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .foregroundStyle(solid ? Theme.ground : color)
+            .background(solid ? color : color.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+}
+
+/// Rounded filter chip (Real / Paper / Open).
+struct Chip: View {
+    var text: String
+    var on: Bool
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(text).font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 14).frame(height: 36)
+                .foregroundStyle(on ? Color(hex: 0xF3F2EF) : Theme.sub)
+                .background(on ? Theme.selected : Theme.card, in: Capsule())
+                .overlay(Capsule().stroke(on ? Color(hex: 0x3A3A3D) : Theme.border, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Square 44pt icon button from the Ember header (search, Lab).
+struct IconButton: View {
+    var icon: String
+    var label: String
+    var action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.sub)
+                .frame(width: 44, height: 44)
+                .emberSurface(radius: 12, fill: Color(hex: 0x151516))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// The glowing strategy curves: one hump per strategy whose height is its average result per trade.
+/// Winners rise above the baseline in their own colour with a soft glow; losers dip below it in grey.
+struct GlowCurves: View {
+    struct Item: Identifiable { var id: String; var value: Double; var color: Color }
+    var items: [Item]
+    var height: CGFloat = 150
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            let base = h * 0.55
+            let top = max(1, items.map { $0.value }.filter { $0 > 0 }.max() ?? 1)
+            let bottom = max(1, items.map { -$0.value }.filter { $0 > 0 }.max() ?? 1)
+            ZStack {
+                ForEach(0..<5, id: \.self) { i in
+                    Path { p in let y = h * CGFloat(i) / 4; p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: w, y: y)) }
+                        .stroke(Theme.border, lineWidth: 1)
+                }
+                ForEach(items.filter { $0.value < 0 }) { it in
+                    hump(w: w, base: base, peak: base + (h - base - 6) * CGFloat(-it.value / bottom), start: 0.18)
+                        .stroke(Color(hex: 0x5C5B58), lineWidth: 1.4)
+                }
+                ForEach(items.filter { $0.value >= 0 }.sorted { $0.value < $1.value }) { it in
+                    hump(w: w, base: base, peak: base - (base - 6) * CGFloat(it.value / top), start: 0.03)
+                        .stroke(it.color, style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
+                        .shadow(color: it.color.opacity(0.6), radius: 6)
+                }
+            }
+        }
+        .frame(height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(items.map { "\($0.id) \(Fmt.pct($0.value, digits: 0))" }.joined(separator: ", "))
+    }
+
+    private func hump(w: CGFloat, base: CGFloat, peak: CGFloat, start: CGFloat) -> Path {
+        Path { p in
+            let x0 = w * start, x1 = w * 0.97, mid = (x0 + x1) / 2, span = x1 - x0
+            p.move(to: CGPoint(x: x0, y: base))
+            p.addCurve(to: CGPoint(x: mid, y: peak), control1: CGPoint(x: x0 + span * 0.25, y: base), control2: CGPoint(x: mid - span * 0.2, y: peak))
+            p.addCurve(to: CGPoint(x: x1, y: base), control1: CGPoint(x: mid + span * 0.2, y: peak), control2: CGPoint(x: x1 - span * 0.25, y: base))
+        }
     }
 }
 
@@ -97,11 +259,11 @@ struct CopyButton: View {
                 withAnimation { copied = false }
             }
         } label: {
-            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 14).padding(.vertical, 11)
-                .foregroundStyle(copied ? Color.gain : Color.white)
-                .background(copied ? Color.gain.opacity(0.15) : Theme.brand, in: Capsule())
+            Text(copied ? "Copied" : "Copy")
+                .font(.system(size: 13, weight: .medium))
+                .padding(.horizontal, 14).frame(height: 44)
+                .foregroundStyle(copied ? Color.gain : Color(hex: 0xF3F2EF))
+                .emberSurface(radius: 12, fill: Theme.selected, stroke: Color(hex: 0x3A3A3D))
         }
         .buttonStyle(.plain)
         .disabled(value == nil)
@@ -116,21 +278,21 @@ struct CopyRow: View {
     var hint: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            HStack(alignment: .center, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.subheadline).foregroundStyle(Theme.sub)
+            HStack(alignment: .center, spacing: 8) {
                 Text(value ?? Fmt.dash)
-                    .font(.body.weight(.semibold)).monospaced()
+                    .font(.system(size: 13, design: .monospaced)).foregroundStyle(Theme.text)
+                    .lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .emberSurface(radius: 12, fill: Color(hex: 0x0F0F10), stroke: Theme.borderHi)
                 CopyButton(value: value, label: label)
             }
-            if let hint {
-                Text(hint).font(.caption).foregroundStyle(.secondary)
-            }
+            if let hint { Mono(hint).fixedSize(horizontal: false, vertical: true) }
         }
-        .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal, 16).padding(.vertical, 14)
+        .emberSurface()
     }
 }
 
@@ -138,25 +300,19 @@ struct CopyRow: View {
 /// Shown only when the connection has been down for over a minute (FeedStore.stale): when the numbers were last updated.
 struct FreshnessPill: View {
     @EnvironmentObject private var store: FeedStore
-    var onDark = false
+    var onDark = true
 
-    init(onDark: Bool = false) { self.onDark = onDark }
+    init(onDark: Bool = true) { self.onDark = onDark }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
-            HStack(spacing: 6) {
-                Circle().fill(dot).frame(width: 7, height: 7)
-                Text(label(ctx.date)).font(.caption.weight(.medium)).monospacedDigit()
-            }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .foregroundStyle(onDark ? Color.white.opacity(0.9) : Color.secondary)
-            .background(onDark ? Color.white.opacity(0.12) : Theme.chip, in: Capsule())
+            DotLabel(text: label(ctx.date), color: dot)
         }
     }
 
     private var dot: Color {
         if store.error != nil || store.isFromCache { return .orange }
-        return store.lastUpdated == nil ? .orange : Theme.mint
+        return store.lastUpdated == nil ? .orange : Theme.accent
     }
 
     private func label(_ now: Date) -> String {
@@ -176,55 +332,53 @@ struct StatusBanner: View {
         if store.stale, let msg = store.error {
             HStack(spacing: 10) {
                 Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
-                Text(msg).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                Text(msg).font(.subheadline).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Try again") { Task { await store.refresh() } }
                     .font(.subheadline.weight(.semibold))
                     .disabled(store.isLoading)
             }
             .padding(12)
-            .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .emberSurface(radius: 14, fill: Color.orange.opacity(0.1), stroke: Color.orange.opacity(0.3))
         }
     }
 }
 
-/// Shared scaffold for the list tabs: grouped background, pull to refresh, banner, and a redacted
+/// Space the floating bottom nav covers, so the last card can scroll clear of it.
+let navClearance: CGFloat = 104
+
+/// Shared Ember page: near-black ground, header (breadcrumb + big title), pull to refresh, banner, and a redacted
 /// skeleton (grey bars in the real layout) during the very first load instead of a spinner.
-struct Screen<Content: View>: View {
-    var title: String
+struct Screen<Header: View, Content: View>: View {
     @EnvironmentObject private var store: FeedStore
+    private let header: Header
     private let content: (Feed) -> Content
 
-    init(title: String, @ViewBuilder content: @escaping (Feed) -> Content) {
-        self.title = title
+    init(@ViewBuilder header: () -> Header, @ViewBuilder content: @escaping (Feed) -> Content) {
+        self.header = header()
         self.content = content
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    StatusBanner()
-                    if let feed = store.feed {
-                        content(feed)
-                    } else {
-                        content(.placeholder)
-                            .redacted(reason: .placeholder)
-                            .allowsHitTesting(false)
-                    }
+        ScrollView {
+            VStack(spacing: 14) {
+                header
+                StatusBanner()
+                if let feed = store.feed {
+                    content(feed)
+                } else {
+                    content(.placeholder)
+                        .redacted(reason: .placeholder)
+                        .allowsHitTesting(false)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 24)
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.ground.ignoresSafeArea())
-            .refreshable { await store.userRefresh() }
-            .navigationTitle(title)
-            .toolbar {
-                if store.stale { ToolbarItem(placement: .topBarTrailing) { FreshnessPill() } }
-            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, navClearance)
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.ground.ignoresSafeArea())
+        .refreshable { await store.userRefresh() }
     }
 }
 

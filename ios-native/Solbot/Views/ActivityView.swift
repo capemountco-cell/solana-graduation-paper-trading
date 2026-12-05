@@ -2,44 +2,77 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// Activity: real-money trades first, then practice trades, open positions, movers and bot health.
+/// Activity (Ember layout): "Trades today", a search field, Real / Paper / Open chips with the running total,
+/// then one list card of trades. Paper positions, movers, alerts and bot health sit below.
 struct ActivityView: View {
-    init() {}
+    @Binding var focusSearch: Bool
+    @State private var query = ""
+    @State private var filter: Filter = .real
+    @FocusState private var searching: Bool
+
+    enum Filter { case real, paper, open }
+
+    init(focusSearch: Binding<Bool> = .constant(false)) { self._focusSearch = focusSearch }
 
     var body: some View {
-        Screen(title: "Activity") { feed in
-            AlertsCard()
-            TradesCard(title: "Real money", subtitle: "Trades with your wallet", trades: feed.shownLiveTrades, real: true,
-                       empty: feed.live?.isSetUp == true ? "No real trades yet. The bot buys on the next signal." : "Real trading isn't set up.")
-            TradesCard(title: "Paper trading", subtitle: "Fake money, real Jupiter prices", trades: feed.shownPaperTrades, real: false,
-                       empty: "No paper trades yet.")
-            OpenPositionsCard(feed: feed)
-            MoversCard(movers: feed.movers)
-            BotHealthCard(overview: feed.overview)
-        }
-    }
-}
-
-private struct TradesCard: View {
-    var title: String
-    var subtitle: String
-    var trades: [ExecTrade]
-    var real: Bool
-    var empty: String
-
-    var body: some View {
-        let rows = Array(trades.prefix(30))
-        Card(title: title, subtitle: subtitle) {
-            if rows.isEmpty {
-                Text(empty).font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(rows.enumerated()), id: \.offset) { i, t in
-                        ActivityRow(trade: t, real: real)
-                        if i < rows.count - 1 { Divider().padding(.leading, 52) }
-                    }
+        Screen {
+            EmberHeader(icon: "list.bullet", crumb: "Activity", title: "Trades", grey: "today")
+        } content: { feed in
+            let list = rows(feed)
+            let total = list.filter { !$0.0.isOpen }.compactMap { $0.0.pnl }.reduce(0, +)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").font(.system(size: 15)).foregroundStyle(Theme.muted)
+                TextField("", text: $query, prompt: Text("Search coins").foregroundColor(Theme.muted))
+                    .focused($searching)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .foregroundStyle(Theme.text)
+                    .accessibilityLabel("Search coins")
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.muted) }
+                        .buttonStyle(.plain).accessibilityLabel("Clear search")
                 }
             }
+            .padding(.horizontal, 14).frame(height: 46)
+            .emberSurface(radius: 14)
+            HStack(spacing: 8) {
+                Chip(text: "Real", on: filter == .real) { filter = .real }
+                Chip(text: "Paper", on: filter == .paper) { filter = .paper }
+                Chip(text: "Open", on: filter == .open) { filter = .open }
+                Spacer()
+                if filter != .open {
+                    Mono(Fmt.money(total), color: Color.tone(total), size: 12)
+                }
+            }
+            TradeList(rows: Array(list.prefix(40)), empty: emptyText(feed))
+            OpenPositionsCard(feed: feed)
+            MoversCard(movers: feed.movers)
+            AlertsCard()
+            BotHealthCard(overview: feed.overview)
+        }
+        .onChange(of: focusSearch) { _, on in
+            if on { searching = true; focusSearch = false }
+        }
+    }
+
+    private func rows(_ feed: Feed) -> [(ExecTrade, Bool)] {
+        let all: [(ExecTrade, Bool)]
+        switch filter {
+        case .real: all = feed.shownLiveTrades.map { ($0, true) }
+        case .paper: all = feed.shownPaperTrades.map { ($0, false) }
+        case .open: all = (feed.shownLiveTrades.map { ($0, true) } + feed.shownPaperTrades.map { ($0, false) }).filter { $0.0.isOpen }
+        }
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return all
+            .filter { q.isEmpty || $0.0.symbol.lowercased().contains(q) }
+            .sorted { ($0.0.buyTs ?? .distantPast) > ($1.0.buyTs ?? .distantPast) }
+    }
+
+    private func emptyText(_ feed: Feed) -> String {
+        if !query.isEmpty { return "No coins match \"\(query)\"." }
+        switch filter {
+        case .real: return feed.live?.isSetUp == true ? "No real trades yet. The bot buys on the next signal." : "Real trading isn't set up."
+        case .paper: return "No paper trades yet."
+        case .open: return "Nothing open right now."
         }
     }
 }
@@ -74,7 +107,7 @@ private struct OpenPositionsCard: View {
                                 }
                             }
                             .padding(.vertical, 8)
-                            if p.id != feed.open.last?.id { Divider() }
+                            if p.id != feed.open.last?.id { Rectangle().fill(Theme.line).frame(height: 1) }
                         }
                     }
                 }
@@ -104,7 +137,7 @@ private struct MoversCard: View {
                                 .frame(width: 52, alignment: .trailing)
                         }
                         .padding(.vertical, 6)
-                        if m.id != rows.last?.id { Divider() }
+                        if m.id != rows.last?.id { Rectangle().fill(Theme.line).frame(height: 1) }
                     }
                 }
             }
