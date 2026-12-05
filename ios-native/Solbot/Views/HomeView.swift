@@ -28,7 +28,7 @@ struct HomeView: View {
                     DayHeading()
                 }
                 StatusBanner()
-                WorthCard(live: feed.live, cash: feed.cashout, catchingUp: store.catchingUp, onTap: { tab = .cashOut })
+                WorthCard(live: feed.live, cash: feed.cashout, catchingUp: store.error != nil, onTap: { tab = .cashOut })
                 HStack(spacing: 10) {
                     OpenTile(live: feed.live, trades: feed.shownLiveTrades, paperOpen: feed.open.count)
                     LossStopTile(live: feed.live, cash: feed.cashout)
@@ -158,6 +158,7 @@ private struct WorthCard: View {
                         .lineLimit(1).minimumScaleFactor(0.6)
                     HStack(spacing: 6) {
                         subline
+                        // only while refreshes are failing (connection trouble), never on a normal refresh
                         if catchingUp { ProgressView().controlSize(.mini).tint(Theme.muted) }
                     }
                 }
