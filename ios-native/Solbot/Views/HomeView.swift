@@ -33,9 +33,9 @@ struct HomeView: View {
                     OpenTile(live: feed.live, trades: feed.shownLiveTrades, paperOpen: feed.open.count)
                     LossStopTile(live: feed.live, cash: feed.cashout)
                 }
+                ActivityPreview(feed: feed, onSeeAll: { tab = .activity })
                 StrategyChartCard(lab: feed.lab, onLab: { tab = .lab })
                 PracticeSection(feed: feed)
-                ActivityPreview(feed: feed, onSeeAll: { tab = .activity })
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
