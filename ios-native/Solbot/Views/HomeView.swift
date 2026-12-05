@@ -33,8 +33,8 @@ struct HomeView: View {
                     OpenTile(live: feed.live, trades: feed.shownLiveTrades, paperOpen: feed.open.count)
                     LossStopTile(live: feed.live, cash: feed.cashout)
                 }
+                OpenTradesCard(feed: feed, onSeeAll: { tab = .activity })
                 ActivityPreview(feed: feed, onSeeAll: { tab = .activity })
-                StrategyChartCard(lab: feed.lab, onLab: { tab = .lab })
                 PracticeSection(feed: feed)
             }
             .padding(.horizontal, 16)
@@ -531,6 +531,28 @@ struct TradeList: View {
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .emberSurface()
+    }
+}
+
+/// Open trades right now (real money first, then paper), each with its live result and hold clock.
+/// Replaces the strategy curves on Overview; the curves stay in the Lab.
+private struct OpenTradesCard: View {
+    var feed: Feed
+    var onSeeAll: () -> Void
+
+    var body: some View {
+        let rows = (feed.shownLiveTrades.filter { $0.isOpen }.map { ($0, true) }
+            + feed.shownPaperTrades.filter { $0.isOpen }.map { ($0, false) })
+            .sorted { ($0.1 ? 1 : 0, $0.0.buyTs ?? .distantPast) > ($1.1 ? 1 : 0, $1.0.buyTs ?? .distantPast) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Mono("Open trades · \(rows.count)", size: 12)
+                Spacer()
+                Button("All trades ›", action: onSeeAll).font(.footnote).foregroundStyle(Theme.sub)
+            }
+            .padding(.horizontal, 4)
+            TradeList(rows: rows, empty: "Nothing open right now. The bot buys on the next signal.")
+        }
     }
 }
 
