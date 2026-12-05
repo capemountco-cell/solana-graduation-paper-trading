@@ -341,6 +341,44 @@ private struct PracticeSection: View {
 
 // MARK: - Activity
 
+/// "NEW" pill for a trade bought less than a minute ago (live clock, so it disappears on its own)
+private struct NewBadge: View {
+    var buyTs: Date?
+    var body: some View {
+        if let buyTs, Date().timeIntervalSince(buyTs) < 60 {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                if ctx.date.timeIntervalSince(buyTs) < 60 {
+                    Text("NEW").font(.caption2.weight(.heavy))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .foregroundStyle(Color.white)
+                        .background(Color.gain, in: Capsule())
+                        .accessibilityLabel("New trade, bought under a minute ago")
+                }
+            }
+        }
+    }
+}
+
+/// Always-visible age of a trade, counted from when it was bought ("42s", "12m", "3h"), ticking live
+private struct TradeAge: View {
+    var buyTs: Date?
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            Text(age(ctx.date)).font(.caption2.weight(.semibold)).monospacedDigit()
+                .foregroundStyle(fresh(ctx.date) ? Color.gain : Color.secondary)
+        }
+    }
+    private func fresh(_ now: Date) -> Bool { buyTs.map { now.timeIntervalSince($0) < 60 } ?? false }
+    private func age(_ now: Date) -> String {
+        guard let buyTs else { return Fmt.dash }
+        let s = max(0, Int(now.timeIntervalSince(buyTs)))
+        if s < 60 { return "bought \(s)s ago" }
+        if s < 3600 { return "bought \(s / 60)m ago" }
+        if s < 86400 { return "bought \(s / 3600)h \((s % 3600) / 60)m ago" }
+        return "bought \(s / 86400)d ago"
+    }
+}
+
 struct ActivityRow: View {
     var trade: ExecTrade
     var real: Bool
@@ -355,6 +393,7 @@ struct ActivityRow: View {
                 HStack(spacing: 6) {
                     Text(trade.symbol).font(.subheadline.weight(.semibold)).lineLimit(1)
                     RiskBadge(score: trade.risk, flags: trade.riskList)
+                    NewBadge(buyTs: trade.buyTs)
                 }
                 if trade.isOpen && trade.buyTs != nil {
                     HoldClock(trade: trade)
@@ -373,12 +412,14 @@ struct ActivityRow: View {
                         .foregroundStyle(Color.tone(trade.nowPct))
                     Text("\(Fmt.usd(trade.size)) · \(real ? "Real" : "Paper")").font(.caption2.weight(.semibold))
                         .foregroundStyle(real ? Theme.brandHi : Color.secondary)
+                    TradeAge(buyTs: trade.buyTs)
                 } else {
                     Text(Fmt.money(trade.pnl))
                         .font(.subheadline.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(Color.tone(trade.pnl))
                     Text(real ? "Real" : "Paper").font(.caption2.weight(.semibold))
                         .foregroundStyle(real ? Theme.brandHi : Color.secondary)
+                    TradeAge(buyTs: trade.buyTs)
                 }
             }
         }
