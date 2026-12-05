@@ -83,45 +83,73 @@ enum Fmt {
 }
 
 extension Color {
-    static let gain = Color(red: 0.07, green: 0.58, blue: 0.39)
-    static let loss = Color(red: 0.84, green: 0.33, blue: 0.16)
+    /// hex like 0x5fd38f
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+    }
+    static let gain = Color(hex: 0x7FD3A0)
+    static let loss = Color(hex: 0xE48A7A)
 
-    /// Green for gains, orange-red for losses, secondary for zero/missing.
+    /// Green for gains, coral for losses, secondary for zero/missing.
     static func tone(_ v: Double?) -> Color {
         guard let v, v != 0 else { return .secondary }
         return v > 0 ? .gain : .loss
     }
 }
 
-/// Each strategy keeps one fixed color.
+/// Each strategy keeps one fixed color (Ember palette: glowing yellow / green / blue / pink / purple).
 enum StrategyColor {
+    static let yellow = Color(hex: 0xF2C94C)
+    static let green = Color(hex: 0x5FD38F)
+    static let blue = Color(hex: 0x6AA8FF)
+    static let pink = Color(hex: 0xF07FB4)
+    static let purple = Color(hex: 0xA78BFA)
+    static let orange = Color(hex: 0xF2994A)
+    static let teal = Color(hex: 0x56CCD2)
     private static let palette: [String: Color] = [
-        "momentum_trail": .blue,
-        "momentum_trail_vol": .green,
-        "momentum_trail_h150": .purple,
-        "momentum_trail35": .orange,
-        "momentum_5m": .teal,
-        "momentum_trail_raw": .indigo,
-        "momentum_5m_raw": .cyan,
-        "momentum_guard_raw": .brown,
-        "control_all": .gray,
+        "momentum_trail_vol": yellow,
+        "momentum_trail": green,
+        "momentum_trail35": blue,
+        "momentum_trail_h150": pink,
+        "pregrad": purple,
+        "late_runner": orange,
+        "momentum_5m": teal,
+        "control_all": Color(hex: 0x8D8C88),
     ]
     static func of(_ id: String) -> Color {
         if let c = palette[id] { return c }
-        let all: [Color] = [.pink, .mint, .yellow, .red, .teal, .indigo]
+        let all: [Color] = [green, blue, pink, purple, orange, teal]
         let h = id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
         return all[h % all.count]
     }
 }
 
-/// Banking palette: deep green for real money, quiet greys for practice money.
+/// Ember palette: near-black ground, charcoal cards with hairline borders, warm off-white text, grey secondary text.
 enum Theme {
-    static let brand = Color(red: 0.059, green: 0.239, blue: 0.180)      // #0F3D2E
-    static let brandHi = Color(red: 0.078, green: 0.353, blue: 0.259)    // #145A42
-    static let mint = Color(red: 0.498, green: 0.878, blue: 0.682)       // #7FE0AE (on dark green)
-    static let night = Color(red: 0.067, green: 0.071, blue: 0.078)     // #111214: Home header while not in profit
-    static let lossOnDark = Color(red: 1.0, green: 0.478, blue: 0.431)   // #FF7A6E: losses on the dark header
-    static let ground = Color(.systemGroupedBackground)
-    static let card = Color(.secondarySystemGroupedBackground)
-    static let chip = Color(.tertiarySystemGroupedBackground)
+    static let ground = Color(hex: 0x0C0C0D)
+    static let card = Color(hex: 0x141415)
+    static let chip = Color(hex: 0x1B1B1D)
+    static let border = Color(hex: 0x232325)
+    static let borderHi = Color(hex: 0x2A2A2C)
+    static let selected = Color(hex: 0x2A2A2D)
+    static let text = Color(hex: 0xECEBE8)
+    static let sub = Color(hex: 0xA3A29E)
+    static let muted = Color(hex: 0x8D8C88)
+    static let faint = Color(hex: 0x6F6E6A)
+    static let line = Color(hex: 0x1F1F21)
+    /// accent for links, toggles and the live dot
+    static let accent = Color(hex: 0x5FD38F)
+    // older names kept so every screen reads one palette
+    static let brand = selected
+    static let brandHi = accent
+    static let mint = Color.gain
+    static let lossOnDark = Color.loss
+    static let mono = Font.system(.caption, design: .monospaced)
+}
+
+/// Real-money rules the app shows (mirrors exec_config; the feed doesn't carry them).
+enum LiveRules {
+    /// real trading pauses itself once closed trades have lost this share of the money put in
+    static let lossStopPct = 0.53
+    static let liveStartHour = 11 // Pacific; paper trades midnight-11 AM
 }

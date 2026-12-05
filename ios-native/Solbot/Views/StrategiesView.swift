@@ -1,23 +1,43 @@
 import SwiftUI
 import UIKit
 
+/// Lab (Ember layout): "Strategies vs live", the live strategy's card with the glowing curves, then every paper test
+/// as a coloured-dot row with how far ahead of / behind live it is per trade. Tap a row for details and Go live.
 struct StrategiesView: View {
     @State private var showAll = false
 
     init() {}
 
     var body: some View {
-        Screen(title: "Lab") { feed in
-            FoldSection(title: "How the bot learns", key: "lab.fold.learn") { HowItLearnsCard() }
-            let live = feed.lab.first { $0.isLive }
-            ForEach(feed.lab) { s in
-                LabCard(strategy: s, live: live, note: feed.labNotes[s.id])
+        Screen {
+            EmberHeader(icon: "square.3.layers.3d", crumb: "Lab", title: "Strategies", grey: "vs live") {
+                EmptyView()
             }
+        } content: { feed in
+            let live = feed.lab.first { $0.isLive }
+            let tests = feed.lab.filter { !$0.isLive }
+                .sorted { ($0.avgPct ?? -.infinity) > ($1.avgPct ?? -.infinity) }
+            LiveStrategyCard(live: live, lab: feed.lab, note: live.flatMap { feed.labNotes[$0.id] })
+            HStack {
+                Mono("Paper tests · \(tests.count)", size: 12)
+                Spacer()
+                Mono("vs live · trades", size: 12)
+            }
+            .padding(.horizontal, 4)
+            VStack(spacing: 2) {
+                ForEach(tests) { s in
+                    LabCard(strategy: s, live: live, note: feed.labNotes[s.id])
+                }
+            }
+            if let overall = feed.labOverall {
+                Card { Text(overall).font(.footnote).foregroundStyle(Theme.sub).fixedSize(horizontal: false, vertical: true) }
+            }
+            FoldSection(title: "How the bot learns", key: "lab.fold.learn") { HowItLearnsCard() }
             FoldSection(title: "Rug risk score", key: "lab.fold.risk") { RiskScoreCard(buckets: feed.risk, skipAt: feed.riskSkipAt) }
             FoldSection(title: "Time limit test", key: "lab.fold.time") {
                 TimeLimitCard(rows: feed.holdTest, current: feed.holdCurrentMin, after: feed.after)
             }
-            DisclosureGroup("Older research strategies") {
+            FoldSection(title: "Older research strategies", key: "lab.fold.older") {
                 VStack(spacing: 12) {
                     let running = feed.strategies.filter { $0.active }
                     let shown = showAll ? feed.strategies : running
@@ -29,14 +49,52 @@ struct StrategiesView: View {
                     ForEach(shown.sorted { ($0.totalPnl ?? -.infinity) > ($1.totalPnl ?? -.infinity) }) { s in
                         StrategyCard(strategy: s, mirrored: s.id == feed.paper?.strategy)
                     }
-                    Text("Paper results per $10 trade since launch. The 90% range shows how sure we can be.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Mono("Paper results per $10 trade since launch. The 90% range shows how sure we can be.")
                 }
-                .padding(.top, 8)
             }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 4)
         }
+    }
+}
+
+/// The live strategy: avg per trade, both halves, win rate, and the curves of every strategy behind it.
+private struct LiveStrategyCard: View {
+    var live: LabStrategy?
+    var lab: [LabStrategy]
+    var note: String?
+
+    var body: some View {
+        let items = Array(lab.filter { $0.avgPct != nil }
+            .sorted { ($0.avgPct ?? 0) > ($1.avgPct ?? 0) }.prefix(8))
+            .map { GlowCurves.Item(id: $0.name, value: $0.avgPct ?? 0, color: StrategyColor.of($0.id)) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Circle().fill(StrategyColor.of(live?.id ?? "")).frame(width: 8, height: 8)
+                Text("Live · \(live?.name ?? "—")").font(.subheadline).foregroundStyle(Theme.sub).lineLimit(1)
+                Spacer()
+                Pill(text: "REAL MONEY", color: Color.gain)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(Fmt.pct(live?.avgPct, digits: 0)).font(.system(size: 34, weight: .semibold)).tracking(-0.6)
+                    .monospacedDigit().foregroundStyle(Theme.text)
+                Mono("avg / trade · \(Fmt.int(live?.trades)) trades", size: 12)
+            }
+            .padding(.top, 6)
+            (Text("older half ").foregroundColor(Theme.muted)
+             + Text(Fmt.pct(live?.firstHalfPct, digits: 0)).foregroundColor(Color.tone(live?.firstHalfPct))
+             + Text(" · newer half ").foregroundColor(Theme.muted)
+             + Text(Fmt.pct(live?.secondHalfPct, digits: 0)).foregroundColor(Color.tone(live?.secondHalfPct))
+             + Text(" · won \(Fmt.share(live?.winPct))").foregroundColor(Theme.muted))
+                .font(.system(size: 11, design: .monospaced)).monospacedDigit().padding(.top, 4)
+            if !items.isEmpty {
+                GlowCurves(items: items, height: 104).padding(.top, 10)
+                LegendDots(items: Array(items.prefix(6))).padding(.top, 8)
+            }
+            if let note {
+                Text(note).font(.footnote).foregroundStyle(Theme.sub).padding(.top, 10).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(16)
+        .emberSurface()
     }
 }
 
@@ -56,7 +114,7 @@ private struct FoldSection<Content: View>: View {
         VStack(spacing: 6) {
             Button { withAnimation(.snappy) { open.toggle() } } label: {
                 HStack {
-                    Text(title).font(.headline)
+                    Text(title).font(.subheadline).foregroundStyle(open ? Theme.muted : Theme.text)
                     Spacer()
                     Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         .rotationEffect(.degrees(open ? 180 : 0))
@@ -64,6 +122,7 @@ private struct FoldSection<Content: View>: View {
                 .padding(open ? EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4) : EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(open ? Color.clear : Theme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(open ? Color.clear : Theme.border, lineWidth: 1))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -81,12 +140,12 @@ private struct StrategyCard: View {
             HStack(alignment: .top) {
                 Circle().fill(StrategyColor.of(strategy.id)).frame(width: 10, height: 10).padding(.top, 5)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(strategy.name).font(.headline)
+                    Text(strategy.name).font(.headline).foregroundStyle(Theme.text)
                     if let d = strategy.desc { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
                 }
                 Spacer()
-                if mirrored { Pill(text: "Test account", color: .gain) }
-                else if !strategy.active { Pill(text: "Paused") }
+                if mirrored { Pill(text: "PAPER ACCOUNT", color: Color.gain) }
+                else if !strategy.active { Pill(text: "PAUSED") }
             }
             HStack(spacing: 8) {
                 StatTile(label: "Total", value: Fmt.money(strategy.totalPnl), tone: .tone(strategy.totalPnl))
@@ -141,7 +200,7 @@ private struct LabCard: View {
 
     init(strategy: LabStrategy, live: LabStrategy?, note: String?) {
         self.strategy = strategy; self.live = live; self.note = note
-        _expanded = State(initialValue: strategy.isLive) // the live strategy starts open, the paper tests folded
+        _expanded = State(initialValue: false) // rows start folded
     }
 
     /// nil = ready; otherwise what is still missing
@@ -158,43 +217,40 @@ private struct LabCard: View {
     }
 
     var body: some View {
-        Card {
+        let d = vsLive(strategy.avgPct, live?.avgPct)
+        VStack(alignment: .leading, spacing: 12) {
             Button { withAnimation(.snappy) { expanded.toggle() } } label: {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 6) {
-                            Circle().fill(StrategyColor.of(strategy.id)).frame(width: 10, height: 10)
-                            Text(strategy.name).font(.headline).multilineTextAlignment(.leading)
-                        }
-                        HStack(spacing: 6) {
-                            if strategy.isLive { Pill(text: "Real money", color: .gain) }
-                            else if missing.isEmpty { Pill(text: "Ready", color: .gain) }
-                            else { Pill(text: "Paper test") }
-                            if requestedAt != nil && !strategy.isLive { Pill(text: "Asked", color: .gain) }
-                        }
-                        if !expanded {
-                            // the average is green when positive, red when negative; the counts stay grey
-                            let d = vsLive(strategy.avgPct, live?.avgPct)
-                            (Text(d == nil ? "Avg " : "vs live ").foregroundColor(.secondary)
-                             + Text(Fmt.pct(d ?? strategy.avgPct, digits: 0)).foregroundColor(Color.tone(d ?? strategy.avgPct)).fontWeight(.semibold)
-                             + Text(" · \(Fmt.int(strategy.trades)) trades · \(Fmt.int(strategy.rugs)) rugs").foregroundColor(.secondary))
-                                .font(.caption).monospacedDigit()
-                        } else if let d = strategy.desc {
-                            Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(3).multilineTextAlignment(.leading)
-                        }
+                HStack(spacing: 12) {
+                    Circle().fill(StrategyColor.of(strategy.id)).frame(width: 9, height: 9)
+                    HStack(spacing: 6) {
+                        Text(strategy.name).font(.system(size: 15)).foregroundStyle(Theme.text)
+                            .lineLimit(1).truncationMode(.tail)
+                        if missing.isEmpty { Pill(text: "READY", color: Color.gain) }
+                        if requestedAt != nil { Pill(text: "ASKED", color: Color.gain) }
                     }
-                    Spacer(minLength: 8)
-                    TradesRing(trades: Int(strategy.trades ?? 0), goal: Self.minTrades)
-                        .scaleEffect(expanded ? 1 : 0.8)
-                    Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(expanded ? 180 : 0)).padding(.top, 4)
+                    Spacer(minLength: 6)
+                    // ahead of live is green, behind is coral
+                    Mono(Fmt.pct(d ?? strategy.avgPct, digits: 0), color: Color.tone(d ?? strategy.avgPct), size: 12)
+                        .frame(width: 56, alignment: .trailing)
+                    Mono(Fmt.int(strategy.trades), size: 12).frame(width: 32, alignment: .trailing)
                 }
+                .frame(minHeight: 48)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint(expanded ? "Collapse" : "Expand")
-            if expanded { details }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(expanded ? "Collapse" : "Show details")
+            if expanded {
+                if let desc = strategy.desc {
+                    Text(desc).font(.footnote).foregroundStyle(Theme.sub).fixedSize(horizontal: false, vertical: true)
+                }
+                details
+            }
         }
+        .padding(.horizontal, 12)
+        .padding(.bottom, expanded ? 14 : 0)
+        .background(expanded ? Theme.chip : Color.clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(expanded ? Theme.borderHi : Color.clear, lineWidth: 1))
     }
 
     /// percentage points ahead of (+) or behind (-) the live strategy; nil for the live strategy itself or missing data
@@ -255,7 +311,7 @@ private struct LabCard: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
                         .foregroundStyle(Color.white)
-                        .background(copied || requestedAt != nil ? Color.gain : (missing.isEmpty ? Theme.brand : Color.gray), in: Capsule())
+                        .background(copied || requestedAt != nil ? Color.gain.opacity(0.25) : (missing.isEmpty ? StrategyColor.green.opacity(0.3) : Theme.selected), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 if requestedAt != nil && !copied {
@@ -273,7 +329,7 @@ private struct LabCard: View {
             p += "Live now: \"\(l.name)\" (\(l.id)), \(Fmt.int(l.trades)) trades, avg \(Fmt.pct(l.avgPct, digits: 0)). "
         }
         p += missing.isEmpty ? "The app says it's ready. " : "The app says it's not proven yet (\(missing.joined(separator: ", "))); tell me the risk before switching. "
-        p += "Keep every current limit (trade size, open trades that scale with the balance, 40% loss stop, 45-minute limit, rug-score and don't-chase skips)."
+        p += "Keep every current limit (trade size, open trades that scale with the balance, 53% loss stop, 15% per-trade cap, 90-minute limit, rug-score and don't-chase skips)."
         return p
     }
 }
