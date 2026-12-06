@@ -83,7 +83,10 @@ enum Notifier {
             guard let task = task as? BGAppRefreshTask else { return }
             scheduleBackground()
             let work = Task {
-                if let feed = try? await fetchFeed() { process(feed) }
+                if let feed = try? await fetchFeed() {
+                    process(feed)
+                    await LiveActivityController.shared.sync(feed, allowStart: false)
+                }
                 task.setTaskCompleted(success: true)
             }
             task.expirationHandler = { work.cancel() }
