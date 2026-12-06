@@ -13,17 +13,21 @@ targets:
     platform: iOS
     sources:
       - path: Solbot
+      - path: Shared
+    dependencies:
+      - target: SolbotWidget
     info:
       path: Solbot/Info.plist
       properties:
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.capemount.solbot.refresh]
+        NSSupportsLiveActivities: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.capemount.solbot
         PRODUCT_NAME: Solbot
         MARKETING_VERSION: "3.0"
-        CURRENT_PROJECT_VERSION: "35"
+        CURRENT_PROJECT_VERSION: "36"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Solbot
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -34,3 +38,28 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
         ENABLE_PREVIEWS: YES
+  SolbotWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SolbotWidget
+      - path: Shared
+      - path: Solbot/Model/Feed.swift
+      - path: Solbot/Util/Format.swift
+    info:
+      path: SolbotWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Solbot
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.capemount.solbot.widget
+        PRODUCT_NAME: SolbotWidget
+        MARKETING_VERSION: "3.0"
+        CURRENT_PROJECT_VERSION: "36"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Solbot
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"

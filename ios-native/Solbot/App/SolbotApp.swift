@@ -19,9 +19,12 @@ struct SolbotApp: App {
                 .environmentObject(store)
                 .tint(Theme.accent)
                 .preferredColorScheme(.dark)
-                .task { store.start() }
+                .task { store.start(); LiveActivityController.shared.foreground(store.feed) }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { store.start() } else if phase == .background { store.stop(); Notifier.scheduleBackground() }
+                    if phase == .active {
+                        store.start()
+                        LiveActivityController.shared.foreground(store.feed)
+                    } else if phase == .background { store.stop(); Notifier.scheduleBackground() }
                 }
         }
     }

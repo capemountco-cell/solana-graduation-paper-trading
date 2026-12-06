@@ -1,3 +1,4 @@
+import ActivityKit
 import SwiftUI
 import UIKit
 import UserNotifications
@@ -47,6 +48,7 @@ struct ActivityView: View {
             OpenPositionsCard(feed: feed)
             MoversCard(movers: feed.movers)
             AlertsCard()
+            LiveActivityCard()
             BotHealthCard(overview: feed.overview)
         }
         .onChange(of: focusSearch) { _, on in
@@ -197,5 +199,36 @@ private struct AlertsCard: View {
             let s = await UNUserNotificationCenter.current().notificationSettings()
             allowed = s.authorizationStatus == .authorized || s.authorizationStatus == .provisional
         }
+    }
+}
+
+/// Live Activity setting: worth, today's real P&L, open trades and loss-stop room on the Lock Screen and Dynamic Island.
+private struct LiveActivityCard: View {
+    @EnvironmentObject private var store: FeedStore
+    @AppStorage(LiveActivityController.enabledKey) private var on = true
+    @State private var allowed = true
+
+    var body: some View {
+        Card(title: "Live Activity", subtitle: "Balance & today's P&L on the Lock Screen") {
+            if !allowed {
+                HStack {
+                    Text("Live Activities are off for Solbot.").font(.subheadline)
+                    Spacer()
+                    Button("Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }.font(.subheadline.weight(.semibold))
+                }
+            }
+            Toggle(isOn: $on) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Live Activity on Lock Screen").font(.subheadline)
+                    Text("Worth, today's P&L, open trades, loss stop room").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text("Updates live while the app is open, and on iOS's background refresh when it's closed. iOS ends it after 8 hours; it starts again the next time you open Solbot.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .onChange(of: on) { _, value in LiveActivityController.shared.setEnabled(value, feed: store.feed) }
+        .task { allowed = LiveActivityController.systemAllows }
     }
 }

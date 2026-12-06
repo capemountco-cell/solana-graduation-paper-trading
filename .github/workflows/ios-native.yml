@@ -24,7 +24,8 @@ jobs:
             SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             build | tee build.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
           # fail on any compile error: an empty Solbot.app folder can exist even when the build failed
-          if grep -q "BUILD FAILED" build.log || [ ! -f build/Release-iphoneos/Solbot.app/Solbot ]; then
+          if grep -q "BUILD FAILED" build.log || [ ! -f build/Release-iphoneos/Solbot.app/Solbot ] \
+            || [ ! -f build/Release-iphoneos/Solbot.app/PlugIns/SolbotWidget.appex/SolbotWidget ]; then
             grep -E "error:" -A3 build.log | head -80; exit 1
           fi
       - name: Package IPA
@@ -33,6 +34,7 @@ jobs:
           mkdir -p Payload
           cp -R build/Release-iphoneos/Solbot.app Payload/
           zip -qry Solbot.ipa Payload
+          unzip -l Solbot.ipa | grep -E "Solbot.app/(Solbot|PlugIns/SolbotWidget.appex/SolbotWidget)$"
           ls -la Solbot.ipa
       - uses: actions/upload-artifact@v4
         with:

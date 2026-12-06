@@ -6,7 +6,7 @@ import UIKit
 /// Never spins forever: a failed request leaves the saved numbers on screen and offers Try again.
 @MainActor
 final class FeedStore: ObservableObject {
-    static let feedURL = URL(string: "https://qxicmbqqyedtggaowvrr.supabase.co/functions/v1/solbot-api?lite=1")!
+    static let feedURL = SolbotAPI.feedURL
     static let pollSeconds: UInt64 = 5
 
     @Published private(set) var feed: Feed?
@@ -103,6 +103,7 @@ final class FeedStore: ObservableObject {
             isFromCache = false
             catchingUp = false
             Notifier.process(parsed) // trade alerts (bought / sold / paused)
+            Task { await LiveActivityController.shared.sync(parsed, allowStart: true) } // Lock Screen numbers
             if let url = Self.cacheURL { try? data.write(to: url, options: .atomic) }
             updateStale()
         } catch is CancellationError {
