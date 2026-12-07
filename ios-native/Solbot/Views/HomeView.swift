@@ -2,8 +2,9 @@ import Charts
 import SwiftUI
 import UIKit
 
-/// Overview (Ember layout): logo row, "Overview" breadcrumb with the live status, day heading, the "Worth now" card,
-/// open trades / loss stop tiles, the glowing strategy curves, then paper trading and the latest trades.
+/// Overview, answer first (build 38, user Dec 7: "painfully obvious how much profit we're in"): today's result if
+/// everything were sold now, today / since the last rule change / all time, "Is it working?", open real trades in
+/// dollars, then worth now, loss stop and paper (kept apart so a paper win never looks real).
 struct HomeView: View {
     @Binding var tab: AppTab
     var onSearch: () -> Void = {}
@@ -25,16 +26,16 @@ struct HomeView: View {
                         if store.stale { FreshnessPill() } else { LiveStatus(live: feed.live) }
                     }
                     .foregroundStyle(Theme.muted)
-                    DayHeading()
                 }
                 StatusBanner()
-                WorthCard(live: feed.live, cash: feed.cashout, catchingUp: store.error != nil, onTap: { tab = .cashOut })
-                HStack(spacing: 10) {
-                    OpenTile(live: feed.live, trades: feed.shownLiveTrades, paperOpen: feed.open.count)
-                    LossStopTile(live: feed.live, cash: feed.cashout)
-                }
-                OpenTradesCard(feed: feed, onSeeAll: { tab = .activity })
-                ActivityPreview(feed: feed, onSeeAll: { tab = .activity })
+                VerdictCard(sb: feed.scoreboard, onTap: { tab = .activity })
+                WindowsRow(sb: feed.scoreboard)
+                WorkingCard(sb: feed.scoreboard)
+                OpenNowCard(trades: feed.shownLiveTrades.filter { $0.isOpen }
+                                .sorted { ($0.buyTs ?? .distantPast) > ($1.buyTs ?? .distantPast) },
+                            onSeeAll: { tab = .activity })
+                BottomRow(worth: worth(feed), sb: feed.scoreboard, paperToday: paperToday(feed),
+                          onWorth: { tab = .cashOut }, onPaper: { tab = .activity })
                 PracticeSection(feed: feed)
             }
             .padding(.horizontal, 16)
@@ -46,6 +47,17 @@ struct HomeView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.ground.ignoresSafeArea())
         .refreshable { await store.userRefresh() }
+    }
+
+    /// wallet plus open coins at their sell value (cash-out numbers), else the wallet alone
+    private func worth(_ feed: Feed) -> Double? {
+        feed.cashout?.ready == true ? (feed.cashout?.worth ?? feed.live?.walletUsd) : feed.live?.walletUsd
+    }
+
+    /// paper trades closed today (Pacific), in dollars
+    private func paperToday(_ feed: Feed) -> Double? {
+        let closed = feed.shownPaperTrades.filter { $0.status == "closed" && PacificDay.isToday($0.sellTs) }
+        return closed.isEmpty ? nil : closed.compactMap { $0.pnl }.reduce(0, +)
     }
 }
 
@@ -89,20 +101,17 @@ struct SolbotMark: View {
     }
 }
 
-/// "● Live · 11 AM–12 AM" while real money trades; "● Paper · until 11 AM" otherwise.
+/// "● Trading · 1:01 PM" while real money is armed (it trades around the clock), "● Paused" when it isn't.
 private struct LiveStatus: View {
     var live: LiveAccount?
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { ctx in
-            let liveHours = Self.pacificHour(ctx.date) >= LiveRules.liveStartHour
+        TimelineView(.everyMinute) { ctx in
             if live?.isSetUp != true {
                 DotLabel(text: "Real money off", color: Theme.muted)
             } else if live?.armed != true {
                 DotLabel(text: "Paused", color: .orange)
-            } else if liveHours {
-                DotLabel(text: "Live · 11 AM–12 AM", color: Color.gain)
             } else {
-                DotLabel(text: "Paper · live at 11 AM", color: StrategyColor.blue)
+                DotLabel(text: "Trading · \(PacificDay.time(ctx.date))", color: Color.gain)
             }
         }
     }
@@ -113,158 +122,11 @@ private struct LiveStatus: View {
     }
 }
 
-/// "Friday Dec 5": weekday in white, date in grey (Pacific time), redraws itself at midnight.
-private struct DayHeading: View {
-    var body: some View {
-        TimelineView(.everyMinute) { ctx in
-            let tz = TimeZone(identifier: "America/Los_Angeles") ?? .current
-            let day = ctx.date.formatted(.dateTime.weekday(.wide).locale(Locale(identifier: "en_US")).inZone(tz))
-            let date = ctx.date.formatted(.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US")).inZone(tz))
-            (Text(day).foregroundColor(Theme.text) + Text(" " + date).foregroundColor(Theme.faint))
-                .font(.system(size: 40, weight: .medium)).tracking(-1.2)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-        }
-    }
-}
-
 extension Date.FormatStyle {
     func inZone(_ tz: TimeZone) -> Date.FormatStyle { var f = self; f.timeZone = tz; return f }
 }
 
 // MARK: - Real money
-
-/// "Worth now $90.24 / −$30.03 if you cash out", with the tilted wallet cards showing the SOL in the wallet.
-private struct WorthCard: View {
-    var live: LiveAccount?
-    var cash: CashOutCheck?
-    var catchingUp = false
-    var onTap: () -> Void
-
-    var body: some View {
-        let setUp = live?.isSetUp ?? false
-        let ready = cash?.ready == true
-        Button(action: onTap) {
-            ZStack(alignment: .topLeading) {
-                WalletCards(sol: walletSol)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .offset(x: 18, y: 18)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(setUp ? "Worth now" : "Real money").font(.subheadline).foregroundStyle(Theme.sub)
-                    Text(setUp ? Fmt.usd(ready ? (cash?.worth ?? live?.walletUsd) : live?.walletUsd) : "Not set up")
-                        .font(.system(size: setUp ? 38 : 30, weight: .semibold)).tracking(-0.8)
-                        .monospacedDigit().foregroundStyle(Theme.text)
-                        .lineLimit(1).minimumScaleFactor(0.6)
-                    HStack(spacing: 6) {
-                        subline
-                        // only while refreshes are failing (connection trouble), never on a normal refresh
-                        if catchingUp { ProgressView().controlSize(.mini).tint(Theme.muted) }
-                    }
-                }
-                .frame(maxWidth: 210, alignment: .leading)
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, minHeight: 142, alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .emberSurface()
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens Cash out")
-    }
-
-    @ViewBuilder
-    private var subline: some View {
-        if let live, live.isSetUp {
-            if let cash, cash.ready {
-                (Text(Fmt.money(cash.total)).foregroundColor(Color.tone(cash.total)) + Text(" if you cash out").foregroundColor(Theme.muted))
-                    .font(.system(size: 12, design: .monospaced)).monospacedDigit()
-            } else {
-                let change: Double? = { guard let w = live.walletUsd, let d = live.deposit else { return nil }; return w - d }()
-                (Text(Fmt.money(change)).foregroundColor(Color.tone(change)) + Text(" since deposit").foregroundColor(Theme.muted))
-                    .font(.system(size: 12, design: .monospaced)).monospacedDigit()
-            }
-        } else {
-            Mono("Add a wallet to trade real money", size: 12)
-        }
-    }
-
-    /// SOL the account is worth (wallet + coins held), shown on the front card
-    private var walletSol: String? {
-        guard let usd = cash?.ready == true ? cash?.worth : live?.walletUsd, let p = cash?.solUsd ?? live?.solUsd, p > 0 else { return nil }
-        return String(format: "%.2f SOL", usd / p)
-    }
-}
-
-/// Two stacked, tilted charcoal cards (the Ember card graphic) with the Solbot mark and the SOL amount.
-private struct WalletCards: View {
-    var sol: String?
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(hex: 0x1D1D1F))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0x2E2E31), lineWidth: 1))
-                .frame(width: 150, height: 96)
-                .rotationEffect(.degrees(-12))
-                .offset(x: 6, y: -26)
-                .shadow(color: .black.opacity(0.55), radius: 20, y: 18)
-            VStack(alignment: .leading) {
-                HStack {
-                    RoundedRectangle(cornerRadius: 4).fill(Color(hex: 0x9A9893)).frame(width: 26, height: 20)
-                    Spacer()
-                    SolbotMark(color: Color(hex: 0xCFCDC8)).frame(width: 16, height: 16)
-                }
-                Spacer()
-                Mono(sol ?? "", color: Color(hex: 0xBDBBB6)).frame(maxWidth: .infinity, alignment: .trailing)
-            }
-            .padding(14)
-            .frame(width: 150, height: 96)
-            .background(Color(hex: 0x232325), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(hex: 0x38383B), lineWidth: 1))
-            .rotationEffect(.degrees(-8))
-            .shadow(color: .black.opacity(0.6), radius: 20, y: 18)
-        }
-        .frame(width: 150, height: 96)
-        .accessibilityHidden(true)
-    }
-}
-
-/// "Open trades 00": real trades open now (two digits, like the Ember plan count), with the pace of trading below.
-private struct OpenTile: View {
-    var live: LiveAccount?
-    var trades: [ExecTrade]
-    var paperOpen: Int
-
-    var body: some View {
-        let open = Int(live?.open ?? 0)
-        BigStat(label: "Open trades", value: String(format: "%02d", open), note: note)
-    }
-
-    private var note: String {
-        let times = trades.compactMap { $0.buyTs }.sorted()
-        if let last = times.last, (live?.open ?? 0) == 0 { return "last buy \(Fmt.ago(last))" }
-        if paperOpen > 0 { return "\(paperOpen) on paper" }
-        return "\(Fmt.int(live?.trades ?? 0)) real trades so far"
-    }
-}
-
-/// "Loss stop $37 · room left": how much more trading can lose before real money pauses itself.
-private struct LossStopTile: View {
-    var live: LiveAccount?
-    var cash: CashOutCheck?
-
-    var body: some View {
-        let pct = LiveRules.lossStopPct
-        if let put = cash?.putIn ?? live?.deposit, put > 0 {
-            let room = max(0, put * pct + min(0, live?.pnl ?? 0))
-            BigStat(label: "Loss stop", value: Fmt.usd(room, digits: 0),
-                    tone: room < put * pct * 0.25 ? Color.loss : Theme.text,
-                    note: "room left · \(Int(pct * 100))%")
-        } else {
-            BigStat(label: "Loss stop", value: "\(Int(pct * 100))%", note: "of the money put in")
-        }
-    }
-}
 
 /// "Strategies": the glowing curves, one per strategy, height = average result per trade.
 private struct StrategyChartCard: View {
@@ -318,16 +180,12 @@ struct LegendDots: View {
 
 // MARK: - Paper trading
 
-/// Paper trading runs while real money is off: midnight-11 AM Pacific. At 11 AM real money takes over until midnight.
+/// Paper trading runs all day on real Jupiter prices next to real money (the dry twin), with no real money.
 private struct PaperHours: View {
     var body: some View {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "America/Los_Angeles") ?? .current
-        let on = cal.component(.hour, from: .now) < 11
-        return HStack(spacing: 6) {
-            Circle().fill(on ? Color.gain : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-            Text(on ? "Trading now · stops at 11 AM when real money starts"
-                    : "Off while real money trades · back at midnight")
+        HStack(spacing: 6) {
+            Circle().fill(Color.gain).frame(width: 7, height: 7)
+            Text("Runs all day on real prices · no real money")
                 .font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }
     }
@@ -476,6 +334,7 @@ struct ActivityRow: View {
                 HStack(spacing: 6) {
                     Text(trade.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                     NewBadge(buyTs: trade.buyTs)
+                    if real && trade.stakeBack { Pill(text: "STAKE BACK", color: Verdict.upText) }
                     RiskBadge(score: trade.risk, flags: trade.riskList)
                 }
                 if trade.isOpen && trade.buyTs != nil {
@@ -486,7 +345,12 @@ struct ActivityRow: View {
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 3) {
-                if trade.isOpen {
+                if trade.isOpen && real, let usd = trade.openPnl {
+                    // real money in dollars (what you'd have if sold now, take-back included), the percent below it
+                    Text(Fmt.money(usd))
+                        .font(.system(size: 15, weight: .semibold)).monospacedDigit()
+                        .foregroundStyle(Color.tone(usd))
+                } else if trade.isOpen {
                     Text(Fmt.pct(trade.nowPct, digits: 0))
                         .font(.system(size: 15, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(Color.tone(trade.nowPct))
@@ -531,48 +395,6 @@ struct TradeList: View {
         .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .emberSurface()
-    }
-}
-
-/// Open trades right now (real money first, then paper), each with its live result and hold clock.
-/// Replaces the strategy curves on Overview; the curves stay in the Lab.
-private struct OpenTradesCard: View {
-    var feed: Feed
-    var onSeeAll: () -> Void
-
-    var body: some View {
-        let rows = (feed.shownLiveTrades.filter { $0.isOpen }.map { ($0, true) }
-            + feed.shownPaperTrades.filter { $0.isOpen }.map { ($0, false) })
-            .sorted { ($0.1 ? 1 : 0, $0.0.buyTs ?? .distantPast) > ($1.1 ? 1 : 0, $1.0.buyTs ?? .distantPast) }
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Mono("Open trades · \(rows.count)", size: 12)
-                Spacer()
-                Button("All trades ›", action: onSeeAll).font(.footnote).foregroundStyle(Theme.sub)
-            }
-            .padding(.horizontal, 4)
-            TradeList(rows: rows, empty: "Nothing open right now. The bot buys on the next signal.")
-        }
-    }
-}
-
-private struct ActivityPreview: View {
-    var feed: Feed
-    var onSeeAll: () -> Void
-
-    var body: some View {
-        let rows = Array((feed.shownLiveTrades.map { ($0, true) } + feed.shownPaperTrades.map { ($0, false) })
-            .sorted { ($0.0.buyTs ?? .distantPast) > ($1.0.buyTs ?? .distantPast) }
-            .prefix(5))
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Mono("Latest trades", size: 12)
-                Spacer()
-                Button("See all ›", action: onSeeAll).font(.footnote).foregroundStyle(Theme.sub)
-            }
-            .padding(.horizontal, 4)
-            TradeList(rows: rows, empty: "No trades yet. Signals come a few times an hour.")
-        }
     }
 }
 
