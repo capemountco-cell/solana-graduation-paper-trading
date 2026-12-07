@@ -44,7 +44,10 @@ struct ActivityView: View {
                     Mono(Fmt.money(total), color: Color.tone(total), size: 12)
                 }
             }
-            TradeList(rows: Array(list.prefix(40)), empty: emptyText(feed))
+            if filter == .real && query.isEmpty, feed.scoreboard != nil {
+                TodaySummaryCard(sb: feed.scoreboard)
+            }
+            TradeList(rows: Array(list.prefix(60)), empty: emptyText(feed))
             OpenPositionsCard(feed: feed)
             MoversCard(movers: feed.movers)
             AlertsCard()

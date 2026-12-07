@@ -24,6 +24,49 @@ struct Feed {
     var labNotes: [String: String] = [:]
     /// cash-out check: SOL price now, money put in, and the result split into trading vs SOL's price
     var cashout: CashOutCheck? = nil
+    /// Home "Am I up?" numbers: today, since the last rule change, all time, and whether picking/selling work
+    var scoreboard: Scoreboard? = nil
+}
+
+/// The answer-first numbers on Home (feed key `scoreboard`, view solbot.v_scoreboard). Real money only.
+struct Scoreboard {
+    var todayClosed: Double?
+    var todayClosedN: Double?
+    var todayWon: Double?
+    var todayLost: Double?
+    var todayWonUsd: Double?
+    var todayLostUsd: Double?
+    var openPnl: Double?
+    var openN: Double?
+    var bestSymbol: String?
+    var bestUsd: Double?
+    var worstSymbol: String?
+    var worstUsd: Double?
+    var sinceLabel: String?
+    var sinceTs: Date?
+    var sinceTarget: Double?
+    var sinceUsd: Double?
+    var sinceN: Double?
+    var allTimeUsd: Double?
+    var putUsd: Double?
+    var wfN: Double?
+    var wfUsd: Double?
+    var picksN: Double?
+    var picksUp50: Double?
+    var picksUp5x: Double?
+    var lossStopOn: Bool
+    var lossStopPct: Double?
+
+    /// today's result if everything open were sold now: closed trades plus open trades at their sell value
+    var todayTotal: Double? {
+        guard todayClosed != nil || openPnl != nil else { return nil }
+        return (todayClosed ?? 0) + (openPnl ?? 0)
+    }
+    /// all-time real result as a share of the money put in (percent)
+    var allTimePct: Double? {
+        guard let a = allTimeUsd, let p = putUsd, p > 0 else { return nil }
+        return a / p * 100
+    }
 }
 
 /// "Cash out now?" numbers (real-money wallet). Money put in = the wallet's SOL when the bot started (at that day's
@@ -180,7 +223,20 @@ struct ExecTrade: Identifiable {
     /// open trades: price move since the buy, and the time limit (minutes) after which the bot sells
     var nowPct: Double? = nil
     var holdLimitMin: Double? = nil
+    /// real trades: strategy, sell value of what is still held, money already taken back (take-back sell), and when
+    var strategy: String? = nil
+    var heldUsd: Double? = nil
+    var takenBackUsd: Double? = nil
+    var halfTs: Date? = nil
     var isOpen: Bool { ["open", "buying", "selling"].contains(status) }
+    /// the stake already came back from the take-back sell
+    var stakeBack: Bool { halfTs != nil }
+    /// open trade's dollar result if sold now: what is held plus what came back, minus what went in
+    var openPnl: Double? {
+        guard isOpen, let size else { return nil }
+        guard heldUsd != nil || takenBackUsd != nil else { return nowPct.map { size * $0 / 100 } }
+        return (heldUsd ?? size) + (takenBackUsd ?? 0) - size
+    }
 }
 
 struct Strategy: Identifiable {
@@ -383,7 +439,25 @@ enum FeedParse {
                              openUsd: num(c["open_usd"]), openTrades: num(c["open_trades"]), total: num(c["total_usd"]),
                              trading: num(c["trading_usd"]), solEffect: num(c["sol_effect_usd"]),
                              breakevenSol: num(c["breakeven_sol_usd"]), avgInSol: num(c["avg_in_sol_usd"]))
-            }
+            },
+            scoreboard: obj(root["scoreboard"]).map(FeedParse.scoreboard)
+        )
+    }
+
+    static func scoreboard(_ s: JSONObject) -> Scoreboard {
+        Scoreboard(
+            todayClosed: num(s["today_closed_usd"]), todayClosedN: num(s["today_closed_n"]),
+            todayWon: num(s["today_won"]), todayLost: num(s["today_lost"]),
+            todayWonUsd: num(s["today_won_usd"]), todayLostUsd: num(s["today_lost_usd"]),
+            openPnl: num(s["open_pnl_usd"]), openN: num(s["open_n"]),
+            bestSymbol: str(s["best_symbol"]), bestUsd: num(s["best_usd"]),
+            worstSymbol: str(s["worst_symbol"]), worstUsd: num(s["worst_usd"]),
+            sinceLabel: str(s["since_label"]), sinceTs: date(s["since_ts"]), sinceTarget: num(s["since_target"]),
+            sinceUsd: num(s["since_usd"]), sinceN: num(s["since_n"]),
+            allTimeUsd: num(s["alltime_usd"]), putUsd: num(s["put_usd"]),
+            wfN: num(s["wf_n"]), wfUsd: num(s["wf_usd"]),
+            picksN: num(s["picks_n"]), picksUp50: num(s["picks_up50"]), picksUp5x: num(s["picks_up5x"]),
+            lossStopOn: bool(s["loss_stop_on"]) ?? false, lossStopPct: num(s["loss_stop_pct"])
         )
     }
 
@@ -438,7 +512,11 @@ enum FeedParse {
             afterPeakPct: num(t["after_peak_pct"]),
             after1hPct: num(t["after_1h_pct"]),
             nowPct: num(t["now_pct"]),
-            holdLimitMin: num(t["hold_limit_min"])
+            holdLimitMin: num(t["hold_limit_min"]),
+            strategy: str(t["strategy"]),
+            heldUsd: num(t["held_usd"]),
+            takenBackUsd: num(t["taken_back_usd"]),
+            halfTs: date(t["half_ts"])
         )
     }
 }
