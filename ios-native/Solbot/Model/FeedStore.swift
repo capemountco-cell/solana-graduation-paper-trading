@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UIKit
+import WidgetKit
 
 /// Loads the feed: shows the last saved copy instantly on launch, then refreshes every 5 s while active.
 /// Never spins forever: a failed request leaves the saved numbers on screen and offers Try again.
@@ -84,6 +85,14 @@ final class FeedStore: ObservableObject {
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
+    private var lastWidgetReload: Date?
+    /// Ask iOS to redraw the Home/Lock Screen widgets with fresh numbers, at most once a minute (iOS budgets reloads).
+    private func reloadWidgetsIfDue() {
+        if let last = lastWidgetReload, Date().timeIntervalSince(last) < 60 { return }
+        lastWidgetReload = Date()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     func refresh() async {
         if isLoading { return }
         isLoading = true
@@ -104,6 +113,7 @@ final class FeedStore: ObservableObject {
             catchingUp = false
             Notifier.process(parsed) // trade alerts (bought / sold / paused)
             Task { await LiveActivityController.shared.sync(parsed, allowStart: true) } // Lock Screen numbers
+            reloadWidgetsIfDue() // the widget only refreshes on iOS's schedule otherwise, and kept stale numbers
             if let url = Self.cacheURL { try? data.write(to: url, options: .atomic) }
             updateStale()
         } catch is CancellationError {

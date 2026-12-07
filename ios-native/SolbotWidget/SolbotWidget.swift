@@ -45,7 +45,9 @@ struct SolbotProvider: TimelineProvider {
             if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }
-            let snap = SolbotSnapshot(feed: try FeedParse.feed(from: data))
+            var snap = SolbotSnapshot(feed: try FeedParse.feed(from: data))
+            // a feed that briefly has no wallet value (e.g. the bot couldn't read the wallet) keeps the last known worth
+            if snap.worth == nil, let prev = saved()?.worth { snap.worth = prev }
             if let enc = try? JSONEncoder().encode(snap) { UserDefaults.standard.set(enc, forKey: savedKey) }
             return SolbotEntry(date: Date(), snap: snap)
         } catch {
