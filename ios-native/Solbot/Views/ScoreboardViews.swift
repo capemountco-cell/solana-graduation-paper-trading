@@ -204,7 +204,7 @@ struct WorkingCard: View {
     }
 }
 
-/// Open real trades in dollars: in · back · left, the profit if sold now, and a "STAKE BACK" badge once the stake returned.
+/// Open real trades in dollars: in · back · left, the profit if sold now, and a "RETURNED" badge once the stake returned.
 struct OpenNowCard: View {
     var trades: [ExecTrade]
     var onSeeAll: () -> Void
@@ -233,7 +233,7 @@ struct OpenDollarRow: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(trade.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                if trade.stakeBack { Pill(text: "STAKE BACK", color: Verdict.upText) }
+                if trade.stakeBack { Pill(text: "RETURNED", color: Verdict.upText) }
                 Spacer()
                 Text(Fmt.money(pnl)).font(.system(size: 22, weight: .bold)).monospacedDigit().foregroundStyle(Verdict.text(pnl))
             }
@@ -245,7 +245,7 @@ struct OpenDollarRow: View {
                 Mono("left \(Fmt.usd(trade.heldUsd))", size: 12)
             }
             if trade.buyTs != nil { HoldClock(trade: trade) }
-            Mono(trade.stakeBack ? "Stake is back: the rest is free money" : "Takes the stake back at +50%", size: 11)
+            Mono(trade.stakeBack ? "Your money is returned: the rest is free money" : "Takes the stake back at +50%", size: 11)
         }
         .padding(.horizontal, 16).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -334,7 +334,7 @@ struct ActivityRow: View {
                 HStack(spacing: 6) {
                     Text(trade.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                     NewBadge(buyTs: trade.buyTs)
-                    if real && trade.stakeBack { Pill(text: "STAKE BACK", color: Verdict.upText) }
+                    if real && trade.stakeBack { Pill(text: "RETURNED", color: Verdict.upText) }
                     RiskBadge(score: trade.risk, flags: trade.riskList)
                 }
                 if trade.isOpen && trade.buyTs != nil {
