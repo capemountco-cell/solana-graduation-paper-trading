@@ -79,7 +79,7 @@ struct LightHero: View {
                 seg(0, "Today"); seg(1, "Since change"); seg(2, "All time")
             }
             .padding(4)
-            .background(Color(hex: 0xE9EBF0), in: Capsule())
+            .background(Theme.chip, in: Capsule())
         }
     }
 
@@ -106,7 +106,7 @@ struct LightHero: View {
             Text(t).font(.system(size: 14, weight: on ? .medium : .regular)).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(on ? Theme.text : Theme.sub)
                 .frame(maxWidth: .infinity, minHeight: 38)
-                .background(on ? Theme.card : .clear, in: Capsule())
+                .background(on ? Color(hex: 0x2A2A2D) : .clear, in: Capsule())
                 .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 2, y: 1)
         }
         .buttonStyle(.plain)
@@ -191,7 +191,7 @@ struct StrategyCardsRow: View {
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(Array(d.bars.enumerated()), id: \.offset) { _, v in
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(v >= 0 ? Color(hex: 0x9ED7B7) : Color(hex: 0xEBA3B5))
+                        .fill(v >= 0 ? Color(hex: 0x5FB485) : Color(hex: 0xD0697F))
                         .frame(height: max(4, 40 * abs(v) / peak))
                 }
             }
@@ -271,7 +271,7 @@ struct ResultsSheet: View {
 
     private func row(_ title: String, _ detail: String, _ tag: String, _ tone: Tone, _ value: String, _ valueColor: Color) -> some View {
         let fill: Color = tone == .yes ? Verdict.upFill : tone == .testing ? Verdict.warnFill : tone == .no ? Verdict.downFill : Theme.blueFill
-        let fg: Color = tone == .yes ? Verdict.upText : tone == .testing ? Verdict.warnText : tone == .no ? Verdict.downText : Color(hex: 0x3F63B5)
+        let fg: Color = tone == .yes ? Verdict.upText : tone == .testing ? Verdict.warnText : tone == .no ? Verdict.downText : Color(hex: 0x9DB6F0)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
