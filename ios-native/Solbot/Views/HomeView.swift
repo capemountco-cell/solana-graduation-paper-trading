@@ -185,7 +185,7 @@ private struct PaperHours: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(Color.gain).frame(width: 7, height: 7)
-            Text("Runs all day on real prices · no real money")
+            Text("Best strategy, same starting money · no real money")
                 .font(.caption.weight(.medium)).foregroundStyle(.secondary)
         }
     }
@@ -255,10 +255,11 @@ private struct PracticeSection: View {
         if paper.twin {
             Divider()
             HStack(spacing: 10) {
-                side("Real money", paper.livePnlSince, paper.liveTradesSince, tint: Color.gain)
-                side("Paper", paper.pnl, paper.trades, tint: .secondary)
+                side("Real money today", paper.livePnlSince, paper.liveTradesSince, tint: Color.gain)
+                side("Paper today", paper.pnl, paper.trades, tint: .secondary)
             }
-            Text("Same money and rules since \(Fmt.clock(paper.since)). The gap is what real trading costs: slower fills, fees, price impact.")
+            // challenger (user, Dec 8): restarts each midnight at the real balance and trades the best strategy of the last 48 h
+            Text("Restarts every midnight at the real balance (\(Fmt.usd(paper.bankroll)) today) and trades \(feed.strategyName(paper.strategy)) at \(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash) per trade: the best paper strategy of the last 48 hours. The gap shows where we could be.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
             Text("Follows \(feed.strategyName(paper.strategy)) on real Jupiter prices. No real money.")
