@@ -5,14 +5,15 @@ import SwiftUI
 /// Real money only; paper trading sits on its own tile so a paper win never looks like a real one.
 
 enum Verdict {
-    static let upText = Color(hex: 0x8FE0AE)
-    static let downText = Color(hex: 0xF39A8B)
-    static let upFill = Color(hex: 0x10261A)
-    static let upStroke = Color(hex: 0x1F4A31)
-    static let downFill = Color(hex: 0x2A1412)
-    static let downStroke = Color(hex: 0x4A221D)
-    static let warnText = Color(hex: 0xF0C86E)
-    static let warnFill = Color(hex: 0x33280F)
+    // light theme (build 40): pastel fills, deep text colours that pass 4.5:1 on them
+    static let upText = Color(hex: 0x1F7A4D)
+    static let downText = Color(hex: 0xB23A57)
+    static let upFill = Color(hex: 0xDDF0E6)
+    static let upStroke = Color(hex: 0xC4E4D2)
+    static let downFill = Color(hex: 0xF8E1E8)
+    static let downStroke = Color(hex: 0xEFC9D4)
+    static let warnText = Color(hex: 0x8A5D0B)
+    static let warnFill = Color(hex: 0xF6ECD3)
 
     static func text(_ v: Double?) -> Color {
         guard let v, abs(v) >= 0.005 else { return Theme.text }
@@ -51,7 +52,7 @@ struct VerdictCard: View {
         let down = (total ?? 0) <= -0.005
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("Today, if you sold everything now").font(.subheadline).foregroundStyle(Color(hex: 0xD6D4CF))
+                Text("Today, if you sold everything now").font(.subheadline).foregroundStyle(Theme.sub)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(Fmt.money(total))
                         .font(.system(size: 56, weight: .bold)).tracking(-1.6).monospacedDigit()
@@ -62,7 +63,7 @@ struct VerdictCard: View {
                     }
                 }
                 Mono("Closed \(Fmt.money(sb?.todayClosed)) (\(Fmt.int(sb?.todayClosedN ?? 0)) trades) · open \(Fmt.money(sb?.openPnl ?? 0)) (\(Fmt.int(sb?.openN ?? 0)))",
-                     color: Color(hex: 0xD6D4CF), size: 12)
+                     color: Theme.sub, size: 12)
                     .fixedSize(horizontal: false, vertical: true)
                 if let sb, (sb.todayClosedN ?? 0) > 0 {
                     FlowChips(items: chips(sb))
@@ -105,7 +106,7 @@ struct FlowChips: View {
         Text(t).font(.system(size: 13)).lineLimit(1)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .foregroundStyle(Theme.text)
-            .background(Color.white.opacity(0.08), in: Capsule())
+            .background(Color.black.opacity(0.05), in: Capsule())
     }
 }
 
@@ -192,7 +193,7 @@ struct WorkingCard: View {
             Text(tag).font(.system(size: 12, weight: .semibold))
                 .frame(minWidth: 64).padding(.vertical, 4).padding(.horizontal, 6)
                 .foregroundStyle(tone == .yes ? Verdict.upText : tone == .testing ? Verdict.warnText : Verdict.downText)
-                .background(tone == .yes ? Color(hex: 0x17301F) : tone == .testing ? Verdict.warnFill : Color(hex: 0x3A1915),
+                .background(tone == .yes ? Verdict.upFill : tone == .testing ? Verdict.warnFill : Verdict.downFill,
                             in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.text)
@@ -208,6 +209,7 @@ struct WorkingCard: View {
 struct OpenNowCard: View {
     var trades: [ExecTrade]
     var onSeeAll: () -> Void
+    var onTap: (ExecTrade) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -221,7 +223,7 @@ struct OpenNowCard: View {
                 Mono("Nothing open right now. The bot buys on the next signal.", size: 12)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(16).emberSurface()
             }
-            ForEach(trades) { t in OpenDollarRow(trade: t) }
+            ForEach(trades) { t in Button { onTap(t) } label: { OpenDollarRow(trade: t) }.buttonStyle(.plain).accessibilityHint("Opens the trade") }
         }
     }
 }
@@ -298,7 +300,7 @@ struct TodaySummaryCard: View {
         let won = sb?.todayWon ?? 0, lost = sb?.todayLost ?? 0
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("\(Fmt.int(sb?.todayClosedN ?? 0)) closed today").font(.subheadline).foregroundStyle(Color(hex: 0xD6D4CF))
+                Text("\(Fmt.int(sb?.todayClosedN ?? 0)) closed today").font(.subheadline).foregroundStyle(Theme.sub)
                 Spacer()
                 Text(Fmt.money(sb?.todayClosed)).font(.system(size: 26, weight: .bold)).monospacedDigit()
                     .foregroundStyle(Verdict.text(sb?.todayClosed))
@@ -307,7 +309,7 @@ struct TodaySummaryCard: View {
                 GeometryReader { g in
                     HStack(spacing: 2) {
                         Rectangle().fill(Color.gain).frame(width: max(0, (g.size.width - 2) * CGFloat(won / (won + lost))))
-                        Rectangle().fill(Color(hex: 0x6B3A33))
+                        Rectangle().fill(Verdict.downStroke)
                     }
                 }
                 .frame(height: 10)

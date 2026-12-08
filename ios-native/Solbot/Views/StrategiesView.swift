@@ -310,7 +310,7 @@ private struct LabCard: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
-                        .foregroundStyle(Color.white)
+                        .foregroundStyle(copied || requestedAt != nil || missing.isEmpty ? Theme.text : Theme.onSelected)
                         .background(copied || requestedAt != nil ? Color.gain.opacity(0.25) : (missing.isEmpty ? StrategyColor.green.opacity(0.3) : Theme.selected), in: Capsule())
                 }
                 .buttonStyle(.plain)

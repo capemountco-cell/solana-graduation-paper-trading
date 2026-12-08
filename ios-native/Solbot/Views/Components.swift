@@ -27,7 +27,7 @@ struct Card<Content: View>: View {
 
 extension View {
     /// the charcoal card surface with its hairline border
-    func emberSurface(radius: CGFloat = 18, fill: Color = Theme.card, stroke: Color = Theme.border) -> some View {
+    func emberSurface(radius: CGFloat = 24, fill: Color = Theme.card, stroke: Color = Theme.border) -> some View {
         background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(stroke, lineWidth: 1))
     }
@@ -168,9 +168,9 @@ struct Chip: View {
         Button(action: action) {
             Text(text).font(.system(size: 13, weight: .medium))
                 .padding(.horizontal, 14).frame(height: 36)
-                .foregroundStyle(on ? Color(hex: 0xF3F2EF) : Theme.sub)
+                .foregroundStyle(on ? Theme.onSelected : Theme.sub)
                 .background(on ? Theme.selected : Theme.card, in: Capsule())
-                .overlay(Capsule().stroke(on ? Color(hex: 0x3A3A3D) : Theme.border, lineWidth: 1))
+                .overlay(Capsule().stroke(on ? Theme.selected : Theme.border, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -186,7 +186,7 @@ struct IconButton: View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.sub)
                 .frame(width: 44, height: 44)
-                .emberSurface(radius: 12, fill: Color(hex: 0x151516))
+                .emberSurface(radius: 22, fill: Theme.card)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -213,7 +213,7 @@ struct GlowCurves: View {
                 }
                 ForEach(items.filter { $0.value < 0 }) { it in
                     hump(w: w, base: base, peak: base + (h - base - 6) * CGFloat(-it.value / bottom), start: 0.18)
-                        .stroke(Color(hex: 0x5C5B58), lineWidth: 1.4)
+                        .stroke(Theme.faint, lineWidth: 1.4)
                 }
                 ForEach(items.filter { $0.value >= 0 }.sorted { $0.value < $1.value }) { it in
                     hump(w: w, base: base, peak: base - (base - 6) * CGFloat(it.value / top), start: 0.03)
@@ -262,8 +262,8 @@ struct CopyButton: View {
             Text(copied ? "Copied" : "Copy")
                 .font(.system(size: 13, weight: .medium))
                 .padding(.horizontal, 14).frame(height: 44)
-                .foregroundStyle(copied ? Color.gain : Color(hex: 0xF3F2EF))
-                .emberSurface(radius: 12, fill: Theme.selected, stroke: Color(hex: 0x3A3A3D))
+                .foregroundStyle(copied ? Color.gainBright : Theme.onSelected)
+                .emberSurface(radius: 12, fill: Theme.selected, stroke: Theme.selected)
         }
         .buttonStyle(.plain)
         .disabled(value == nil)
@@ -286,7 +286,7 @@ struct CopyRow: View {
                     .lineLimit(1).truncationMode(.middle)
                     .textSelection(.enabled)
                     .padding(.horizontal, 12).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .emberSurface(radius: 12, fill: Color(hex: 0x0F0F10), stroke: Theme.borderHi)
+                    .emberSurface(radius: 12, fill: Theme.chip, stroke: Theme.borderHi)
                 CopyButton(value: value, label: label)
             }
             if let hint { Mono(hint).fixedSize(horizontal: false, vertical: true) }

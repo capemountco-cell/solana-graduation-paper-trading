@@ -18,7 +18,7 @@ struct SolbotApp: App {
             RootView()
                 .environmentObject(store)
                 .tint(Theme.accent)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
                 .task { store.start(); LiveActivityController.shared.foreground(store.feed) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
@@ -59,23 +59,20 @@ struct RootView: View {
     }
 }
 
-/// The floating nav pill: four equal cells, the current one on a lighter rounded square.
+/// Bottom nav (light redesign): a white floating bar of icon pills; the current page is a black rounded square.
 private struct BottomNav: View {
     @Binding var tab: AppTab
 
     var body: some View {
-        HStack(spacing: 4) {
-            item(.home, "Overview", "square.grid.2x2", "square.grid.2x2.fill")
-            item(.activity, "Activity", "list.bullet", "list.bullet")
-            item(.lab, "Lab", "square.3.layers.3d", "square.3.layers.3d")
-            item(.cashOut, "Cash out", "arrow.up", "arrow.up")
+        HStack(spacing: 8) {
+            item(.home, "Overview", "house", "house.fill")
+            item(.activity, "Trades", "square.grid.2x2", "square.grid.2x2.fill")
+            item(.lab, "Lab", "chart.bar", "chart.bar.fill")
+            item(.cashOut, "Cash out", "creditcard", "creditcard.fill")
         }
-        .padding(6)
-        .frame(height: 64)
-        .background(Color(hex: 0x18181A).opacity(0.92), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Theme.borderHi, lineWidth: 1))
-        .shadow(color: .black.opacity(0.6), radius: 20, y: 12)
+        .padding(8)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .shadow(color: Color(hex: 0x0E0F12).opacity(0.10), radius: 18, y: 8)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
     }
@@ -86,13 +83,13 @@ private struct BottomNav: View {
             UISelectionFeedbackGenerator().selectionChanged()
             withAnimation(.snappy(duration: 0.25)) { tab = t }
         } label: {
-            VStack(spacing: 3) {
-                Image(systemName: on ? iconOn : icon).font(.system(size: 17, weight: on ? .semibold : .regular))
-                Text(title).font(.system(size: 11))
+            HStack(spacing: 6) {
+                Image(systemName: on ? iconOn : icon).font(.system(size: 17, weight: .medium))
+                if on { Text(title).font(.system(size: 13, weight: .semibold)).lineLimit(1) }
             }
-            .foregroundStyle(on ? Color(hex: 0xF3F2EF) : Theme.muted)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(on ? Theme.selected : .clear, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .foregroundStyle(on ? Theme.onSelected : Theme.sub)
+            .frame(maxWidth: on ? .infinity : 52, minHeight: 52)
+            .background(on ? Theme.selected : Theme.chip, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

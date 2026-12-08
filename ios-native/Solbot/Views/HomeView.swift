@@ -2,13 +2,15 @@ import Charts
 import SwiftUI
 import UIKit
 
-/// Overview, answer first (build 38, user Dec 7: "painfully obvious how much profit we're in"): today's result if
-/// everything were sold now, today / since the last rule change / all time, "Is it working?", open real trades in
-/// dollars, then worth now, loss stop and paper (kept apart so a paper win never looks real).
+/// Overview, light redesign (build 40): header, the one big number (today / since change / all time), the black
+/// "Is it working?" pill, strategy cards from today's real trades, open real trades in dollars (tap for detail), then
+/// worth now, loss stop and paper (kept apart so a paper win never looks real).
 struct HomeView: View {
     @Binding var tab: AppTab
     var onSearch: () -> Void = {}
     @EnvironmentObject private var store: FeedStore
+    @State private var showResults = false
+    @State private var detail: ExecTrade?
 
     init(tab: Binding<AppTab>, onSearch: @escaping () -> Void = {}) { self._tab = tab; self.onSearch = onSearch }
 
@@ -16,29 +18,21 @@ struct HomeView: View {
         let feed = store.feed ?? .placeholder
         let loading = store.feed == nil
         ScrollView {
-            VStack(spacing: 14) {
-                TopBar(onSearch: onSearch, onLab: { tab = .lab })
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "square.grid.2x2").font(.system(size: 13, weight: .medium))
-                        Text("Overview").font(.subheadline)
-                        Spacer()
-                        if store.stale { FreshnessPill() } else { LiveStatus(live: feed.live) }
-                    }
-                    .foregroundStyle(Theme.muted)
-                }
+            VStack(spacing: 22) {
+                LightHeader(live: feed.live, onSearch: onSearch, onAlerts: { tab = .activity })
+                if store.stale { FreshnessPill() }
                 StatusBanner()
-                VerdictCard(sb: feed.scoreboard, onTap: { tab = .activity })
-                WindowsRow(sb: feed.scoreboard)
-                WorkingCard(sb: feed.scoreboard)
+                LightHero(sb: feed.scoreboard)
+                BlackPill(title: "Is it working?", icon: "chart.bar.fill") { showResults = true }
+                StrategyCardsRow(days: StrategyDay.from(feed), mainStrategy: nil)
                 OpenNowCard(trades: feed.shownLiveTrades.filter { $0.isOpen }
                                 .sorted { ($0.buyTs ?? .distantPast) > ($1.buyTs ?? .distantPast) },
-                            onSeeAll: { tab = .activity })
+                            onSeeAll: { tab = .activity }, onTap: { detail = $0 })
                 BottomRow(worth: worth(feed), sb: feed.scoreboard, paperToday: paperToday(feed),
                           onWorth: { tab = .cashOut }, onPaper: { tab = .activity })
                 PracticeSection(feed: feed)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .padding(.top, 8)
             .padding(.bottom, navClearance)
             .redacted(reason: loading ? .placeholder : [])
@@ -47,6 +41,8 @@ struct HomeView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.ground.ignoresSafeArea())
         .refreshable { await store.userRefresh() }
+        .sheet(isPresented: $showResults) { ResultsSheet(feed: feed) }
+        .sheet(item: $detail) { TradeDetailSheet(trade: $0, feed: feed) }
     }
 
     /// wallet plus open coins at their sell value (cash-out numbers), else the wallet alone
@@ -169,7 +165,7 @@ struct LegendDots: View {
             HStack(spacing: 12) {
                 ForEach(items) { it in
                     HStack(spacing: 5) {
-                        Circle().fill(it.value >= 0 ? it.color : Color(hex: 0x5C5B58)).frame(width: 7, height: 7)
+                        Circle().fill(it.value >= 0 ? it.color : Theme.faint).frame(width: 7, height: 7)
                         Mono(it.id, size: 10).lineLimit(1)
                     }
                 }
@@ -383,18 +379,25 @@ struct ActivityRow: View {
 struct TradeList: View {
     var rows: [(ExecTrade, Bool)]
     var empty: String
+    /// real trades open the trade detail sheet (light redesign)
+    var onTap: ((ExecTrade) -> Void)? = nil
     var body: some View {
         VStack(spacing: 0) {
             if rows.isEmpty {
                 Mono(empty, size: 12).frame(maxWidth: .infinity, alignment: .leading).padding(16)
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                ActivityRow(trade: r.0, real: r.1)
+                if r.1, let onTap {
+                    Button { onTap(r.0) } label: { ActivityRow(trade: r.0, real: r.1).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).accessibilityHint("Opens the trade")
+                } else {
+                    ActivityRow(trade: r.0, real: r.1)
+                }
                 if i < rows.count - 1 { Rectangle().fill(Theme.line).frame(height: 1) }
             }
         }
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .emberSurface()
     }
 }

@@ -87,8 +87,16 @@ extension Color {
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
-    static let gain = Color(hex: 0x7FD3A0)
-    static let loss = Color(hex: 0xE48A7A)
+    // light theme (build 40): darker green/red so they read on white
+    static let gain = Color(hex: 0x1F8A55)
+    static let loss = Color(hex: 0xC2415B)
+    /// bright versions for black surfaces (Dynamic Island)
+    static let gainBright = Color(hex: 0x7FD3A0)
+    static let lossBright = Color(hex: 0xE48A7A)
+    static func toneBright(_ v: Double?) -> Color {
+        guard let v, v != 0 else { return Color(white: 0.7) }
+        return v > 0 ? .gainBright : .lossBright
+    }
 
     /// Green for gains, coral for losses, secondary for zero/missing.
     static func tone(_ v: Double?) -> Color {
@@ -124,21 +132,28 @@ enum StrategyColor {
     }
 }
 
-/// Ember palette: near-black ground, charcoal cards with hairline borders, warm off-white text, grey secondary text.
+/// Light palette (build 40, user Dec 7: "redesign the entire app to be more like the attached references"): soft grey
+/// ground, white rounded cards, near-black text, black selected pills, pastel tints for up / down / paper.
 enum Theme {
-    static let ground = Color(hex: 0x0C0C0D)
-    static let card = Color(hex: 0x141415)
-    static let chip = Color(hex: 0x1B1B1D)
-    static let border = Color(hex: 0x232325)
-    static let borderHi = Color(hex: 0x2A2A2C)
-    static let selected = Color(hex: 0x2A2A2D)
-    static let text = Color(hex: 0xECEBE8)
-    static let sub = Color(hex: 0xA3A29E)
-    static let muted = Color(hex: 0x8D8C88)
-    static let faint = Color(hex: 0x6F6E6A)
-    static let line = Color(hex: 0x1F1F21)
+    static let ground = Color(hex: 0xF5F6F8)
+    static let card = Color(hex: 0xFFFFFF)
+    static let chip = Color(hex: 0xEEF0F3)
+    static let border = Color(hex: 0xE8EAEE)
+    static let borderHi = Color(hex: 0xDDE0E5)
+    static let selected = Color(hex: 0x0E0F12)
+    static let onSelected = Color(hex: 0xFFFFFF)
+    static let text = Color(hex: 0x0E0F12)
+    static let sub = Color(hex: 0x5F636B)
+    static let muted = Color(hex: 0x6B6F77)
+    static let faint = Color(hex: 0x8A8E96)
+    static let line = Color(hex: 0xEEF0F3)
+    static let teal = Color(hex: 0x23485C)
+    static let mintFill = Color(hex: 0xDDF0E6)
+    static let roseFill = Color(hex: 0xF8E1E8)
+    static let blueFill = Color(hex: 0xE2E9F8)
+    static let amberFill = Color(hex: 0xF6ECD3)
     /// accent for links, toggles and the live dot
-    static let accent = Color(hex: 0x5FD38F)
+    static let accent = Color(hex: 0x1F8A55)
     // older names kept so every screen reads one palette
     static let brand = selected
     static let brandHi = accent
@@ -150,6 +165,6 @@ enum Theme {
 /// Real-money rules the app shows (mirrors exec_config; the feed doesn't carry them).
 enum LiveRules {
     /// real trading pauses itself once closed trades have lost this share of the money put in
-    static let lossStopPct = 0.53
+    static let lossStopPct = 0.5
     static let liveStartHour = 11 // Pacific; paper trades midnight-11 AM
 }
