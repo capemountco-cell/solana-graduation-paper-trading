@@ -64,41 +64,29 @@ private struct LockScreenActivity: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
-                        Circle().fill(s.todayPnl < 0 ? Color.loss : Color.gain).frame(width: 6, height: 6)
+                    HStack(spacing: 6) {
+                        Circle().fill(realColor(s.realOn)).frame(width: 7, height: 7)
                         Text("Solbot · Worth now").font(.system(size: 12)).foregroundStyle(Theme.sub)
                     }
-                    Text(Fmt.usd(s.worth)).font(.system(size: 26, weight: .semibold)).monospacedDigit()
+                    Text(Fmt.usd(s.worth)).font(.system(size: 28, weight: .medium)).monospacedDigit()
                         .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("Today · \(s.tradesText)").font(.system(size: 12)).foregroundStyle(Theme.sub)
-                    Text(Fmt.money(s.todayPnl)).font(.system(size: 22, weight: .semibold, design: .monospaced))
+                    Text(Fmt.money(s.todayPnl)).font(.system(size: 28, weight: .medium)).monospacedDigit()
                         .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.6)
                 }
             }
-            HStack(spacing: 6) {
-                pill("Open", "\(s.openTrades)", Theme.text)
-                if let sym = s.lastSymbol {
-                    pill(sym, s.lastText ?? "", Color.tone(s.lastValue))
-                }
+            HStack(spacing: 8) {
+                blackTile("Real money", s.realText, realColor(s.realOn))
+                blackTile(s.lastSymbol ?? "Latest trade", s.lastText ?? Fmt.dash, Color.tone(s.lastValue))
             }
-            Text("updated \(SolbotSnapshot.time(s.updatedAt))")
+            Text("updated \(SolbotSnapshot.time(s.updatedAt)) · \(s.openTrades) open")
                 .font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.faint)
         }
         .padding(16)
-    }
-
-    private func pill(_ label: String, _ value: String, _ color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.system(size: 10)).foregroundStyle(Theme.muted).lineLimit(1)
-            Text(value).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundStyle(color)
-                .lineLimit(1).minimumScaleFactor(0.7)
-        }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Theme.border, lineWidth: 1))
+        .background(Theme.ground)
+        .environment(\.colorScheme, .dark)
     }
 }

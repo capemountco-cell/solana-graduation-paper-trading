@@ -24,6 +24,8 @@ struct SolbotSnapshot: Codable, Hashable {
     var lastText: String?
     var lastValue: Double?
     var updatedAt: Date
+    /// hot-market switch: true = real money is trading, false = paused (paper only), nil = unknown (older feed)
+    var realOn: Bool? = nil
 
     /// Midnight in America/Los_Angeles: "today" for real trading, whatever the phone's own time zone is.
     static func pacificStartOfDay(_ now: Date) -> Date {
@@ -33,7 +35,7 @@ struct SolbotSnapshot: Codable, Hashable {
     }
 
     init(worth: Double?, todayPnl: Double, todayTrades: Int, openTrades: Int, lossRoom: Double?,
-         lastSymbol: String?, lastText: String?, lastValue: Double?, updatedAt: Date) {
+         lastSymbol: String?, lastText: String?, lastValue: Double?, updatedAt: Date, realOn: Bool? = nil) {
         self.worth = worth
         self.todayPnl = todayPnl
         self.todayTrades = todayTrades
@@ -43,6 +45,7 @@ struct SolbotSnapshot: Codable, Hashable {
         self.lastText = lastText
         self.lastValue = lastValue
         self.updatedAt = updatedAt
+        self.realOn = realOn
     }
 
     init(feed: Feed, now: Date = Date()) {
@@ -76,6 +79,7 @@ struct SolbotSnapshot: Codable, Hashable {
             }
         }
         updatedAt = now
+        realOn = feed.scoreboard?.realOn
     }
 
     /// equal apart from the time stamp (used to skip Live Activity updates that change nothing)
@@ -87,6 +91,9 @@ struct SolbotSnapshot: Codable, Hashable {
 
     var tradesText: String { todayTrades == 1 ? "1 trade" : "\(todayTrades) trades" }
 
+    /// "Trading" / "Paused" for the real-money tile (hot-market switch)
+    var realText: String { realOn == nil ? "—" : (realOn! ? "Trading" : "Paused") }
+
     /// "3:42 PM"
     static func time(_ d: Date) -> String {
         let f = DateFormatter()
@@ -96,7 +103,8 @@ struct SolbotSnapshot: Codable, Hashable {
     }
 
     static let sample = SolbotSnapshot(worth: 1234.56, todayPnl: 12.34, todayTrades: 5, openTrades: 1, lossRoom: 312,
-                                       lastSymbol: "BONK", lastText: "+$3.21", lastValue: 3.21, updatedAt: Date())
+                                       lastSymbol: "BONK", lastText: "+$3.21", lastValue: 3.21, updatedAt: Date(),
+                                       realOn: true)
 }
 
 #if canImport(ActivityKit)

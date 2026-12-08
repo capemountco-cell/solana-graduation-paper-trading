@@ -56,6 +56,9 @@ struct Scoreboard {
     var picksUp5x: Double?
     var lossStopOn: Bool
     var lossStopPct: Double?
+    /// hot-market switch (Dec 8): real money buys only while the main strategy's last 10 paper trades average a profit
+    var realOn: Bool? = nil
+    var realGateAvg: Double? = nil
 
     /// today's result if everything open were sold now: closed trades plus open trades at their sell value
     var todayTotal: Double? {
@@ -457,7 +460,8 @@ enum FeedParse {
             allTimeUsd: num(s["alltime_usd"]), putUsd: num(s["put_usd"]),
             wfN: num(s["wf_n"]), wfUsd: num(s["wf_usd"]),
             picksN: num(s["picks_n"]), picksUp50: num(s["picks_up50"]), picksUp5x: num(s["picks_up5x"]),
-            lossStopOn: bool(s["loss_stop_on"]) ?? false, lossStopPct: num(s["loss_stop_pct"])
+            lossStopOn: bool(s["loss_stop_on"]) ?? false, lossStopPct: num(s["loss_stop_pct"]),
+            realOn: bool(s["real_on"]), realGateAvg: num(s["real_gate_avg"])
         )
     }
 
