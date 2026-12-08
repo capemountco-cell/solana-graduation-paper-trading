@@ -18,7 +18,7 @@ struct SolbotApp: App {
             RootView()
                 .environmentObject(store)
                 .tint(Theme.accent)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(.dark)
                 .task { store.start(); LiveActivityController.shared.foreground(store.feed) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
@@ -72,7 +72,8 @@ private struct BottomNav: View {
         }
         .padding(8)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .shadow(color: Color(hex: 0x0E0F12).opacity(0.10), radius: 18, y: 8)
+        .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).stroke(Theme.border, lineWidth: 1))
+        .shadow(color: .black.opacity(0.5), radius: 18, y: 10)
         .padding(.horizontal, 16)
         .padding(.bottom, 6)
     }

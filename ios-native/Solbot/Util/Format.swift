@@ -87,9 +87,9 @@ extension Color {
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
-    // light theme (build 40): darker green/red so they read on white
-    static let gain = Color(hex: 0x1F8A55)
-    static let loss = Color(hex: 0xC2415B)
+    // black theme again (build 41): soft green / coral read on near-black
+    static let gain = Color(hex: 0x7FD3A0)
+    static let loss = Color(hex: 0xE48A7A)
     /// bright versions for black surfaces (Dynamic Island)
     static let gainBright = Color(hex: 0x7FD3A0)
     static let lossBright = Color(hex: 0xE48A7A)
@@ -132,28 +132,28 @@ enum StrategyColor {
     }
 }
 
-/// Light palette (build 40, user Dec 7: "redesign the entire app to be more like the attached references"): soft grey
-/// ground, white rounded cards, near-black text, black selected pills, pastel tints for up / down / paper.
+/// Black palette (build 41, user Dec 7: "go back to the black design"), keeping the new layout: near-black ground,
+/// charcoal cards with hairline borders, warm off-white text; the primary pill is off-white with black text.
 enum Theme {
-    static let ground = Color(hex: 0xF5F6F8)
-    static let card = Color(hex: 0xFFFFFF)
-    static let chip = Color(hex: 0xEEF0F3)
-    static let border = Color(hex: 0xE8EAEE)
-    static let borderHi = Color(hex: 0xDDE0E5)
-    static let selected = Color(hex: 0x0E0F12)
-    static let onSelected = Color(hex: 0xFFFFFF)
-    static let text = Color(hex: 0x0E0F12)
-    static let sub = Color(hex: 0x5F636B)
-    static let muted = Color(hex: 0x6B6F77)
-    static let faint = Color(hex: 0x8A8E96)
-    static let line = Color(hex: 0xEEF0F3)
+    static let ground = Color(hex: 0x0C0C0D)
+    static let card = Color(hex: 0x161618)
+    static let chip = Color(hex: 0x1E1E21)
+    static let border = Color(hex: 0x26262A)
+    static let borderHi = Color(hex: 0x2E2E32)
+    static let selected = Color(hex: 0xECEBE8)
+    static let onSelected = Color(hex: 0x0C0C0D)
+    static let text = Color(hex: 0xECEBE8)
+    static let sub = Color(hex: 0xA3A29E)
+    static let muted = Color(hex: 0x8D8C88)
+    static let faint = Color(hex: 0x6F6E6A)
+    static let line = Color(hex: 0x1F1F21)
     static let teal = Color(hex: 0x23485C)
-    static let mintFill = Color(hex: 0xDDF0E6)
-    static let roseFill = Color(hex: 0xF8E1E8)
-    static let blueFill = Color(hex: 0xE2E9F8)
-    static let amberFill = Color(hex: 0xF6ECD3)
+    static let mintFill = Color(hex: 0x12261B)
+    static let roseFill = Color(hex: 0x2A1412)
+    static let blueFill = Color(hex: 0x1A2440)
+    static let amberFill = Color(hex: 0x33280F)
     /// accent for links, toggles and the live dot
-    static let accent = Color(hex: 0x1F8A55)
+    static let accent = Color(hex: 0x5FD38F)
     // older names kept so every screen reads one palette
     static let brand = selected
     static let brandHi = accent

@@ -5,15 +5,15 @@ import SwiftUI
 /// Real money only; paper trading sits on its own tile so a paper win never looks like a real one.
 
 enum Verdict {
-    // light theme (build 40): pastel fills, deep text colours that pass 4.5:1 on them
-    static let upText = Color(hex: 0x1F7A4D)
-    static let downText = Color(hex: 0xB23A57)
-    static let upFill = Color(hex: 0xDDF0E6)
-    static let upStroke = Color(hex: 0xC4E4D2)
-    static let downFill = Color(hex: 0xF8E1E8)
-    static let downStroke = Color(hex: 0xEFC9D4)
-    static let warnText = Color(hex: 0x8A5D0B)
-    static let warnFill = Color(hex: 0xF6ECD3)
+    // black theme (build 41): deep fills, light text colours that pass 4.5:1 on them
+    static let upText = Color(hex: 0x8FE0AE)
+    static let downText = Color(hex: 0xF39A8B)
+    static let upFill = Color(hex: 0x12261B)
+    static let upStroke = Color(hex: 0x1F4A31)
+    static let downFill = Color(hex: 0x2A1412)
+    static let downStroke = Color(hex: 0x4A221D)
+    static let warnText = Color(hex: 0xF0C86E)
+    static let warnFill = Color(hex: 0x33280F)
 
     static func text(_ v: Double?) -> Color {
         guard let v, abs(v) >= 0.005 else { return Theme.text }
@@ -106,7 +106,7 @@ struct FlowChips: View {
         Text(t).font(.system(size: 13)).lineLimit(1)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .foregroundStyle(Theme.text)
-            .background(Color.black.opacity(0.05), in: Capsule())
+            .background(Color.white.opacity(0.08), in: Capsule())
     }
 }
 
