@@ -82,6 +82,7 @@ struct SolbotWidgetView: View {
 
     var body: some View {
         content
+            .environment(\.colorScheme, .dark)
             .containerBackground(for: .widget) {
                 if isHome { Theme.ground } else { Color.clear }
             }
@@ -118,36 +119,36 @@ struct SolbotWidgetView: View {
     }
 }
 
-// MARK: - Pieces
+// MARK: - Pieces (black design, build 42: always dark, whatever the phone's appearance)
+
+/// amber for "real money paused" (hot-market switch), green for "trading"
+let realPausedColor = Color(hex: 0xF0C86E)
+func realColor(_ on: Bool?) -> Color { on == nil ? Theme.sub : (on! ? Color.gain : realPausedColor) }
 
 private func mono(_ text: String, _ color: Color = Theme.muted, size: CGFloat = 10, weight: Font.Weight = .regular) -> some View {
     Text(text).font(.system(size: size, weight: weight, design: .monospaced)).foregroundStyle(color).lineLimit(1)
         .minimumScaleFactor(0.7)
 }
 
-/// "Worth now" + the big number + today's real P&L
-private struct WorthBlock: View {
-    var s: SolbotSnapshot
+private func dot(_ c: Color) -> some View { Circle().fill(c).frame(width: 7, height: 7) }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(spacing: 5) {
-                Circle().fill(s.todayPnl < 0 ? Color.loss : Color.gain).frame(width: 6, height: 6)
-                Text("Worth now").font(.system(size: 12)).foregroundStyle(Theme.sub)
-            }
-            Text(Fmt.usd(s.worth)).font(.system(size: 26, weight: .semibold)).monospacedDigit()
-                .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.55)
-            mono(Fmt.money(s.todayPnl), Color.tone(s.todayPnl), size: 14, weight: .semibold)
-            mono("today · \(s.tradesText)")
-        }
+/// dark tile: small grey label over a value
+func blackTile(_ label: String, _ value: String, _ color: Color) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+        Text(label).font(.system(size: 11)).foregroundStyle(Theme.sub).lineLimit(1)
+        Text(value).font(.system(size: 15, weight: .medium)).monospacedDigit().foregroundStyle(color)
+            .lineLimit(1).minimumScaleFactor(0.7)
     }
+    .padding(.horizontal, 12).padding(.vertical, 8)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Theme.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 }
 
 private struct Footer: View {
     var s: SolbotSnapshot
     var offline: Bool
     var body: some View {
-        mono((offline ? "offline · " : "") + "updated \(SolbotSnapshot.time(s.updatedAt))", Theme.faint)
+        mono((offline ? "offline · " : "") + "updated \(SolbotSnapshot.time(s.updatedAt)) · \(s.openTrades) open", Theme.faint)
     }
 }
 
@@ -157,10 +158,21 @@ private struct SmallView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            WorthBlock(s: s)
+            HStack(spacing: 6) {
+                dot(realColor(s.realOn))
+                Text("Solbot").font(.system(size: 12)).foregroundStyle(Theme.sub)
+            }
             Spacer(minLength: 4)
-            mono("\(s.openTrades) open", Theme.sub)
-            Footer(s: s, offline: offline).padding(.top, 2)
+            Text("Today").font(.system(size: 12)).foregroundStyle(Theme.sub)
+            Text(Fmt.money(s.todayPnl)).font(.system(size: 28, weight: .medium)).monospacedDigit()
+                .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.55)
+            Text("\(Fmt.usd(s.worth)) worth").font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 4)
+            Text(s.realOn == false ? "Paused · paper only" : s.realText)
+                .font(.system(size: 11, weight: .medium)).foregroundStyle(realColor(s.realOn)).lineLimit(1)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Theme.chip, in: Capsule())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -171,39 +183,31 @@ private struct MediumView: View {
     var offline: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 0) {
-                WorthBlock(s: s)
-                Spacer(minLength: 4)
-                Footer(s: s, offline: offline)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            VStack(alignment: .leading, spacing: 8) {
-                row("Open real trades", "\(s.openTrades)", Theme.text)
-                Rectangle().fill(Theme.border).frame(height: 1)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Latest real trade").font(.system(size: 11)).foregroundStyle(Theme.muted)
                     HStack(spacing: 6) {
-                        Text(s.lastSymbol ?? Fmt.dash).font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.text)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        mono(s.lastText ?? "", Color.tone(s.lastValue), size: 12, weight: .semibold)
+                        dot(realColor(s.realOn))
+                        Text("Solbot · Worth now").font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
                     }
+                    Text(Fmt.usd(s.worth)).font(.system(size: 30, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.55)
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("Today · \(s.tradesText)").font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
+                    Text(Fmt.money(s.todayPnl)).font(.system(size: 30, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.55)
                 }
             }
-            .padding(10)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Theme.border, lineWidth: 1))
+            HStack(spacing: 8) {
+                blackTile("Real money", s.realText, realColor(s.realOn))
+                blackTile(s.lastSymbol ?? "Latest trade", s.lastText ?? Fmt.dash, Color.tone(s.lastValue))
+            }
+            Spacer(minLength: 0)
+            Footer(s: s, offline: offline)
         }
-    }
-
-    private func row(_ label: String, _ value: String, _ color: Color) -> some View {
-        HStack {
-            Text(label).font(.system(size: 11)).foregroundStyle(Theme.muted).lineLimit(1)
-            Spacer(minLength: 4)
-            mono(value, color, size: 13, weight: .semibold)
-        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -214,7 +218,7 @@ private struct RectangularView: View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Solbot \(Fmt.usd(s.worth, digits: 0))").font(.headline).lineLimit(1).widgetAccentable()
             Text("\(Fmt.money(s.todayPnl)) today · \(s.tradesText)").font(.caption).monospacedDigit().lineLimit(1)
-            Text("\(s.openTrades) open").font(.caption).monospacedDigit()
+            Text("\(s.openTrades) open · real \(s.realText.lowercased())").font(.caption).monospacedDigit()
                 .foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
