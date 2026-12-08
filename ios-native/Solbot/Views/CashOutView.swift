@@ -155,7 +155,7 @@ private struct ExchangeField: View {
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.text)
                     .padding(.horizontal, 12).frame(height: 44)
-                    .emberSurface(radius: 12, fill: Color(hex: 0x0F0F10), stroke: Theme.borderHi)
+                    .emberSurface(radius: 12, fill: Theme.chip, stroke: Theme.borderHi)
                     .accessibilityLabel("Exchange SOL deposit address")
                 CopyButton(value: address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil
                     : address.trimmingCharacters(in: .whitespacesAndNewlines), label: "exchange address")

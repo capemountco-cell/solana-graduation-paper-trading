@@ -14,29 +14,27 @@ struct SolbotLiveActivity: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Worth now").font(.caption2).foregroundStyle(Theme.sub)
+                        Text("Worth now").font(.caption2).foregroundStyle(Color(white: 0.72))
                         Text(Fmt.usd(s.worth)).font(.system(size: 18, weight: .semibold)).monospacedDigit()
-                            .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                            .foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Today · \(s.tradesText)").font(.caption2).foregroundStyle(Theme.sub).lineLimit(1)
+                        Text("Today · \(s.tradesText)").font(.caption2).foregroundStyle(Color(white: 0.72)).lineLimit(1)
                         Text(Fmt.money(s.todayPnl)).font(.system(size: 18, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.6)
+                            .foregroundStyle(Color.toneBright(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .padding(.trailing, 4)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        Text("\(s.openTrades) open").foregroundStyle(Theme.text)
-                        Text("·").foregroundStyle(Theme.faint)
-                        Text("stop room \(Fmt.usd(s.lossRoom, digits: 0))").foregroundStyle(Theme.text)
+                        Text("\(s.openTrades) open").foregroundStyle(Color.white)
                         Spacer(minLength: 4)
                         if let sym = s.lastSymbol {
-                            Text(sym).foregroundStyle(Theme.sub).lineLimit(1)
-                            Text(s.lastText ?? "").foregroundStyle(Color.tone(s.lastValue)).lineLimit(1)
+                            Text(sym).foregroundStyle(Color(white: 0.72)).lineLimit(1)
+                            Text(s.lastText ?? "").foregroundStyle(Color.toneBright(s.lastValue)).lineLimit(1)
                         }
                     }
                     .font(.system(size: 12, design: .monospaced))
@@ -44,17 +42,17 @@ struct SolbotLiveActivity: Widget {
                 }
             } compactLeading: {
                 Image(systemName: s.todayPnl < 0 ? "chart.line.downtrend.xyaxis" : "chart.line.uptrend.xyaxis")
-                    .foregroundStyle(Color.tone(s.todayPnl))
+                    .foregroundStyle(Color.toneBright(s.todayPnl))
             } compactTrailing: {
                 Text(Fmt.money(s.todayPnl, digits: s.todayPnl.magnitude >= 100 ? 0 : 2))
                     .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.tone(s.todayPnl))
+                    .foregroundStyle(Color.toneBright(s.todayPnl))
                     .lineLimit(1).minimumScaleFactor(0.7)
             } minimal: {
-                Circle().fill(s.todayPnl < 0 ? Color.loss : (s.todayPnl > 0 ? Color.gain : Theme.muted))
+                Circle().fill(s.todayPnl < 0 ? Color.lossBright : (s.todayPnl > 0 ? Color.gainBright : Color(white: 0.6)))
                     .frame(width: 10, height: 10)
             }
-            .keylineTint(Color.tone(s.todayPnl))
+            .keylineTint(Color.toneBright(s.todayPnl))
         }
     }
 }
@@ -82,7 +80,6 @@ private struct LockScreenActivity: View {
             }
             HStack(spacing: 6) {
                 pill("Open", "\(s.openTrades)", Theme.text)
-                pill("Loss stop room", Fmt.usd(s.lossRoom, digits: 0), Theme.text)
                 if let sym = s.lastSymbol {
                     pill(sym, s.lastText ?? "", Color.tone(s.lastValue))
                 }

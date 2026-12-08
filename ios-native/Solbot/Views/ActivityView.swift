@@ -9,6 +9,8 @@ struct ActivityView: View {
     @Binding var focusSearch: Bool
     @State private var query = ""
     @State private var filter: Filter = .real
+    @State private var detail: ExecTrade?
+    @EnvironmentObject private var store: FeedStore
     @FocusState private var searching: Bool
 
     enum Filter { case real, paper, open }
@@ -47,13 +49,14 @@ struct ActivityView: View {
             if filter == .real && query.isEmpty, feed.scoreboard != nil {
                 TodaySummaryCard(sb: feed.scoreboard)
             }
-            TradeList(rows: Array(list.prefix(60)), empty: emptyText(feed))
+            TradeList(rows: Array(list.prefix(60)), empty: emptyText(feed), onTap: { detail = $0 })
             OpenPositionsCard(feed: feed)
             MoversCard(movers: feed.movers)
             AlertsCard()
             LiveActivityCard()
             BotHealthCard(overview: feed.overview)
         }
+        .sheet(item: $detail) { t in TradeDetailSheet(trade: t, feed: store.feed ?? .placeholder) }
         .onChange(of: focusSearch) { _, on in
             if on { searching = true; focusSearch = false }
         }

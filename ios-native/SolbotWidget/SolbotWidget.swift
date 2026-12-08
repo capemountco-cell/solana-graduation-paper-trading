@@ -71,7 +71,7 @@ struct SolbotWidget: Widget {
             SolbotWidgetView(entry: entry)
         }
         .configurationDisplayName("Solbot")
-        .description("Worth now, today's real P&L, open trades and loss-stop room.")
+        .description("Worth now, today's real P&L and open trades.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -159,7 +159,7 @@ private struct SmallView: View {
         VStack(alignment: .leading, spacing: 0) {
             WorthBlock(s: s)
             Spacer(minLength: 4)
-            mono("\(s.openTrades) open · stop \(Fmt.usd(s.lossRoom, digits: 0))", Theme.sub)
+            mono("\(s.openTrades) open", Theme.sub)
             Footer(s: s, offline: offline).padding(.top, 2)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -180,7 +180,6 @@ private struct MediumView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             VStack(alignment: .leading, spacing: 8) {
                 row("Open real trades", "\(s.openTrades)", Theme.text)
-                row("Loss stop room", Fmt.usd(s.lossRoom, digits: 0), Theme.text)
                 Rectangle().fill(Theme.border).frame(height: 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Latest real trade").font(.system(size: 11)).foregroundStyle(Theme.muted)
@@ -215,7 +214,7 @@ private struct RectangularView: View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Solbot \(Fmt.usd(s.worth, digits: 0))").font(.headline).lineLimit(1).widgetAccentable()
             Text("\(Fmt.money(s.todayPnl)) today · \(s.tradesText)").font(.caption).monospacedDigit().lineLimit(1)
-            Text("\(s.openTrades) open · stop \(Fmt.usd(s.lossRoom, digits: 0))").font(.caption).monospacedDigit()
+            Text("\(s.openTrades) open").font(.caption).monospacedDigit()
                 .foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
