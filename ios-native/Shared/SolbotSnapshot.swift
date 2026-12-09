@@ -28,6 +28,8 @@ struct SolbotSnapshot: Codable, Hashable {
     var realOn: Bool? = nil
     /// today's closed real trades that made money (nil on snapshots saved by older builds)
     var todayWon: Int? = nil
+    /// Keep is on for the open coin(s)
+    var keepOn: Bool? = nil
 
     /// Midnight in America/Los_Angeles: "today" for real trading, whatever the phone's own time zone is.
     static func pacificStartOfDay(_ now: Date) -> Date {
@@ -84,6 +86,7 @@ struct SolbotSnapshot: Codable, Hashable {
         }
         updatedAt = now
         realOn = feed.scoreboard?.realOn
+        keepOn = feed.scoreboard?.keepOn
     }
 
     /// equal apart from the time stamp (used to skip Live Activity updates that change nothing)

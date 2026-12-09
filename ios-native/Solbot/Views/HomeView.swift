@@ -28,6 +28,8 @@ struct HomeView: View {
                 OpenNowCard(trades: feed.shownLiveTrades.filter { $0.isOpen }
                                 .sorted { ($0.buyTs ?? .distantPast) > ($1.buyTs ?? .distantPast) },
                             onSeeAll: { tab = .activity }, onTap: { detail = $0 })
+                KeepCard(openCount: feed.shownLiveTrades.filter { $0.isOpen }.count,
+                         keepOn: feed.scoreboard?.keepOn ?? false)
                 BottomRow(worth: worth(feed), sb: feed.scoreboard, paperToday: paperToday(feed),
                           onWorth: { tab = .cashOut }, onPaper: { tab = .activity })
                 PracticeSection(feed: feed)

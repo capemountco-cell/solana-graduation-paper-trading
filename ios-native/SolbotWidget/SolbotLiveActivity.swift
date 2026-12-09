@@ -99,6 +99,26 @@ private struct LockScreenActivity: View {
                 Text("updated \(SolbotSnapshot.time(s.updatedAt))").font(.system(size: 13)).foregroundStyle(soft)
             }
             .padding(.top, 2)
+            if s.openTrades > 0 {
+                if s.keepOn == true {
+                    Label("Kept · holding up to 3 h", systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.gain)
+                        .padding(.top, 4)
+                } else {
+                    Button(intent: KeepCoinIntent()) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "hand.raised.fill")
+                            Text(s.openTrades == 1 ? "Keep this coin" : "Keep these coins")
+                        }
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(Color(hex: 0x1A1406))
+                        .frame(maxWidth: .infinity).frame(height: 36)
+                        .background(Color(hex: 0xF5C04A), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                }
+            }
         }
         .padding(.horizontal, 18).padding(.vertical, 16)
         .background(Color(hex: 0x0A0A0B))
