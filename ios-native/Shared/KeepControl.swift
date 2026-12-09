@@ -29,7 +29,7 @@ enum SolbotControl {
 enum PinStore {
     private static let service = "solbot.control.pin"
 
-    static func get() -> String? {
+    static func read() -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
         var out: AnyObject?
@@ -49,7 +49,7 @@ enum PinStore {
         SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
     }
 
-    static var isSet: Bool { get() != nil }
+    static var isSet: Bool { read() != nil }
 }
 
 /// "Keep it" on the Lock Screen banner: runs in the app's process (LiveActivityIntent), so it can read the Keychain.
@@ -62,7 +62,7 @@ struct KeepCoinIntent: LiveActivityIntent {
     init() {}
 
     func perform() async throws -> some IntentResult {
-        guard let pin = PinStore.get() else { return .result() }
+        guard let pin = PinStore.read() else { return .result() }
         let r = await SolbotControl.send(pin: pin, action: "keep")
         #if canImport(ActivityKit)
         if r.ok {

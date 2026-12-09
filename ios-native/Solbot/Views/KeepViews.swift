@@ -54,7 +54,7 @@ struct KeepCard: View {
     }
 
     private func keep() async {
-        guard let pin = PinStore.get() else { hasPin = false; return }
+        guard let pin = PinStore.read() else { hasPin = false; return }
         busy = true
         let r = await SolbotControl.send(pin: pin, action: "keep")
         busy = false
