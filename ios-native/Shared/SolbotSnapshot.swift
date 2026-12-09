@@ -26,6 +26,8 @@ struct SolbotSnapshot: Codable, Hashable {
     var updatedAt: Date
     /// hot-market switch: true = real money is trading, false = paused (paper only), nil = unknown (older feed)
     var realOn: Bool? = nil
+    /// today's closed real trades that made money (nil on snapshots saved by older builds)
+    var todayWon: Int? = nil
 
     /// Midnight in America/Los_Angeles: "today" for real trading, whatever the phone's own time zone is.
     static func pacificStartOfDay(_ now: Date) -> Date {
@@ -57,8 +59,10 @@ struct SolbotSnapshot: Codable, Hashable {
         let latest = trades.max { ($0.buyTs ?? .distantPast) < ($1.buyTs ?? .distantPast) }
 
         worth = feed.cashout?.worth ?? feed.live?.walletUsd
-        todayPnl = today.compactMap { $0.pnl }.reduce(0, +)
+        // "today if sold now": the scoreboard's closed + open result when the feed has it
+        todayPnl = feed.scoreboard?.todayTotal ?? today.compactMap { $0.pnl }.reduce(0, +)
         todayTrades = today.count
+        todayWon = today.filter { ($0.pnl ?? 0) > 0 }.count
         openTrades = feed.live?.open.map { Int($0) } ?? openInList
         if let put, put > 0 {
             lossRoom = max(0, put * LiveRules.lossStopPct + min(0, feed.live?.pnl ?? 0))
@@ -92,6 +96,13 @@ struct SolbotSnapshot: Codable, Hashable {
     var tradesText: String { todayTrades == 1 ? "1 trade" : "\(todayTrades) trades" }
 
     /// "Trading" / "Paused" for the real-money tile (hot-market switch)
+    /// "2 won · 3 lost" / "no trades yet"
+    var wonLostText: String {
+        if todayTrades == 0 { return "no trades yet" }
+        let w = todayWon ?? 0
+        return "\(w) won · \(max(0, todayTrades - w)) lost"
+    }
+
     var realText: String { realOn == nil ? "—" : (realOn! ? "Trading" : "Paused") }
 
     /// "3:42 PM"

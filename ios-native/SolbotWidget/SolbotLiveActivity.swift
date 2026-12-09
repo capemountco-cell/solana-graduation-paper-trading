@@ -7,7 +7,7 @@ struct SolbotLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SolbotActivityAttributes.self) { ctx in
             LockScreenActivity(s: ctx.state)
-                .activityBackgroundTint(Theme.ground)
+                .activityBackgroundTint(Color(hex: 0x0A0A0B))
                 .activitySystemActionForegroundColor(Theme.text)
         } dynamicIsland: { ctx in
             let s = ctx.state
@@ -60,33 +60,60 @@ struct SolbotLiveActivity: Widget {
 private struct LockScreenActivity: View {
     var s: SolbotSnapshot
 
+    private let soft = Color(hex: 0xB9B8B3)
+    private var chip: (text: String, bg: Color, fg: Color) {
+        switch s.realOn {
+        case .some(true): return ("REAL MONEY · TODAY", Color.gain, Color(hex: 0x08170E))
+        case .some(false): return ("PAPER ONLY · TODAY", Color(hex: 0xF5C04A), Color(hex: 0x1A1406))
+        case .none: return ("TODAY", Theme.chip, Theme.text)
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(chip.text).font(.system(size: 12, weight: .heavy)).kerning(0.5)
+                    .foregroundStyle(chip.fg)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(chip.bg, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                Spacer(minLength: 8)
+                Text(s.wonLostText).font(.system(size: 13)).foregroundStyle(soft).lineLimit(1)
+            }
+            HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Circle().fill(realColor(s.realOn)).frame(width: 7, height: 7)
-                        Text("Solbot · Worth now").font(.system(size: 12)).foregroundStyle(Theme.sub)
-                    }
-                    Text(Fmt.usd(s.worth)).font(.system(size: 28, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.6)
+                    Text("Today if sold now").font(.system(size: 13)).foregroundStyle(soft)
+                    Text(Fmt.money(s.todayPnl)).font(.system(size: 44, weight: .heavy)).monospacedDigit()
+                        .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.5)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("Today · \(s.tradesText)").font(.system(size: 12)).foregroundStyle(Theme.sub)
-                    Text(Fmt.money(s.todayPnl)).font(.system(size: 28, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.6)
+                    Text("Worth now").font(.system(size: 13)).foregroundStyle(soft)
+                    Text(Fmt.usd(s.worth)).font(.system(size: 28, weight: .heavy)).monospacedDigit()
+                        .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
-            HStack(spacing: 8) {
-                blackTile("Real money", s.realText, realColor(s.realOn))
-                blackTile(s.lastSymbol ?? "Latest trade", s.lastText ?? Fmt.dash, Color.tone(s.lastValue))
+            .padding(.top, 2)
+            HStack {
+                Text(bottomLeft).font(.system(size: 13)).foregroundStyle(soft).lineLimit(1)
+                Spacer(minLength: 8)
+                Text("updated \(SolbotSnapshot.time(s.updatedAt))").font(.system(size: 13)).foregroundStyle(soft)
             }
-            Text("updated \(SolbotSnapshot.time(s.updatedAt)) · \(s.openTrades) open")
-                .font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.faint)
+            .padding(.top, 2)
         }
-        .padding(16)
-        .background(Theme.ground)
+        .padding(.horizontal, 18).padding(.vertical, 16)
+        .background(Color(hex: 0x0A0A0B))
         .environment(\.colorScheme, .dark)
+    }
+
+    /// open coins first ("1 open · +62%"), else the latest trade ("Last: SPURDO −$0.55")
+    private var bottomLeft: String {
+        if s.openTrades > 0 {
+            if let t = s.lastText, t.hasPrefix("open") {
+                return "\(s.openTrades) open · " + t.replacingOccurrences(of: "open ", with: "")
+            }
+            return "\(s.openTrades) open"
+        }
+        if let sym = s.lastSymbol { return "Last: \(sym) \(s.lastText ?? "")" }
+        return "No trades yet today"
     }
 }
