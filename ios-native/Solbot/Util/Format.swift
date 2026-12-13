@@ -123,6 +123,10 @@ enum StrategyColor {
         "late_runner": orange,
         "momentum_5m": teal,
         "control_all": Color(hex: 0x8D8C88),
+        // "Up 50% in 5 min" paper test (solbot-pump): lime, darker = longer hold
+        "pump50_h5": Color(hex: 0xC6EC6A),
+        "pump50_h10": Color(hex: 0x9CCB45),
+        "pump50_h15": Color(hex: 0x74A52E),
     ]
     static func of(_ id: String) -> Color {
         if let c = palette[id] { return c }
