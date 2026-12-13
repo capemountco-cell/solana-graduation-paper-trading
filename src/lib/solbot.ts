@@ -538,6 +538,10 @@ const STRATEGY_META: Record<string, { name: string; color: string }> = {
     name: "Pump rider + trailing + guard (honeypot-only)",
     color: "var(--strat-rider-guard-raw)",
   },
+  // "Up 50%+ in 5 min" paper test on real Jupiter quotes (solbot-pump); one hue, darker = longer hold
+  pump50_h5: { name: "Up 50% in 5 min · sell after 5 min", color: "var(--strat-pump50-h5)" },
+  pump50_h10: { name: "Up 50% in 5 min · sell after 10 min", color: "var(--strat-pump50-h10)" },
+  pump50_h15: { name: "Up 50% in 5 min · sell after 15 min", color: "var(--strat-pump50-h15)" },
 };
 
 export function strategyName(id: string, fallback?: string): string {

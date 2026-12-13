@@ -120,6 +120,9 @@
   --strat-rider-trail-raw: oklch(0.45 0.15 25);
   --strat-momentum-guard-raw: oklch(0.42 0.12 210);
   --strat-rider-guard-raw: oklch(0.55 0.18 10);
+  --strat-pump50-h5: oklch(0.68 0.17 125);
+  --strat-pump50-h10: oklch(0.56 0.15 125);
+  --strat-pump50-h15: oklch(0.44 0.12 125);
   --chart-1: var(--strat-safe);
   --chart-2: var(--strat-momentum);
   --chart-3: var(--strat-dip);
