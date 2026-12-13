@@ -18,7 +18,7 @@ struct SolbotApp: App {
             RootView()
                 .environmentObject(store)
                 .tint(Theme.accent)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(.light)
                 .task { store.start(); LiveActivityController.shared.foreground(store.feed) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
@@ -53,7 +53,7 @@ struct RootView: View {
                 CashOutView()
                     .tag(AppTab.cashOut).toolbar(.hidden, for: .tabBar)
             }
-            BottomNav(tab: $tab)
+            WhiteTabBar(tab: $tab)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
     }

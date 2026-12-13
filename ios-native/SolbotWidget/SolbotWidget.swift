@@ -135,12 +135,12 @@ enum WTheme {
 /// gain green / loss coral; zero or missing is white (the shared tone's .secondary is too dim on black)
 func wTone(_ v: Double?) -> Color {
     guard let v, v != 0 else { return WTheme.text }
-    return v > 0 ? .gain : .loss
+    return v > 0 ? .gainBright : .lossBright
 }
 
 /// amber for "real money paused" (hot-market switch), green for "trading"
 let realPausedColor = Color(hex: 0xF0C86E)
-func realColor(_ on: Bool?) -> Color { on == nil ? WTheme.sub : (on! ? Color.gain : realPausedColor) }
+func realColor(_ on: Bool?) -> Color { on == nil ? WTheme.sub : (on! ? Color.gainBright : realPausedColor) }
 
 private func mono(_ text: String, _ color: Color = WTheme.sub, size: CGFloat = 10, weight: Font.Weight = .regular) -> some View {
     Text(text).font(.system(size: size, weight: weight, design: .monospaced)).foregroundStyle(color).lineLimit(1)

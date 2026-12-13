@@ -2,39 +2,113 @@ import Charts
 import SwiftUI
 import UIKit
 
-/// Overview, light redesign (build 40): header, the one big number (today / since change / all time), the black
-/// "Is it working?" pill, strategy cards from today's real trades, open real trades in dollars (tap for detail), then
-/// worth now, loss stop and paper (kept apart so a paper win never looks real).
+/// Home, white redesign (build 47, user Dec 13: "similar to Robinhood just in white"): the balance, a line chart with
+/// range buttons, cash ready to trade, the real-money card, open coins, Keep, the strategies and recent real trades.
 struct HomeView: View {
     @Binding var tab: AppTab
     var onSearch: () -> Void = {}
     @EnvironmentObject private var store: FeedStore
     @State private var showResults = false
     @State private var detail: ExecTrade?
+    @State private var strategy: Strategy?
+    @State private var range: ChartRange = .day
 
     init(tab: Binding<AppTab>, onSearch: @escaping () -> Void = {}) { self._tab = tab; self.onSearch = onSearch }
 
     var body: some View {
         let feed = store.feed ?? .placeholder
         let loading = store.feed == nil
+        let now = worth(feed) ?? 0
+        let pts = BalanceHistory.points(feed, worth: now, range: range)
+        let change = now - (pts.first?.v ?? now)
+        let base = pts.first?.v ?? 0
+        let tone = change < 0 ? Color.loss : Color.gain
+        let open = feed.shownLiveTrades.filter { $0.isOpen }.sorted { ($0.buyTs ?? .distantPast) > ($1.buyTs ?? .distantPast) }
+        let history = feed.shownLiveTrades.filter { $0.status == "closed" }
+            .sorted { ($0.sellTs ?? .distantPast) > ($1.sellTs ?? .distantPast) }.prefix(8)
         ScrollView {
-            VStack(spacing: 22) {
-                LightHeader(live: feed.live, onSearch: onSearch, onAlerts: { tab = .activity })
-                if store.stale { FreshnessPill() }
-                StatusBanner()
-                LightHero(sb: feed.scoreboard)
-                BlackPill(title: "Is it working?", icon: "chart.bar.fill") { showResults = true }
-                StrategyCardsRow(days: StrategyDay.from(feed), mainStrategy: nil)
-                OpenNowCard(trades: feed.shownLiveTrades.filter { $0.isOpen }
-                                .sorted { ($0.buyTs ?? .distantPast) > ($1.buyTs ?? .distantPast) },
-                            onSeeAll: { tab = .activity }, onTap: { detail = $0 })
-                KeepCard(openCount: feed.shownLiveTrades.filter { $0.isOpen }.count,
-                         keepOn: feed.scoreboard?.keepOn ?? false)
-                BottomRow(worth: worth(feed), sb: feed.scoreboard, paperToday: paperToday(feed),
-                          onWorth: { tab = .cashOut }, onPaper: { tab = .activity })
-                PracticeSection(feed: feed)
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Solbot").font(.system(size: 30, weight: .semibold)).foregroundStyle(Theme.text)
+                    Spacer()
+                    statusChip(feed.live)
+                    Button(action: onSearch) {
+                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.text)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Search trades")
+                }
+                if store.stale { FreshnessPill().padding(.top, 6) }
+                StatusBanner().padding(.top, 6)
+                Text(Fmt.usd(worth(feed))).font(.system(size: 40, weight: .medium)).tracking(-1).monospacedDigit()
+                    .foregroundStyle(Theme.text).padding(.top, 4)
+                (Text("\(change < 0 ? "▼" : "▲") \(Fmt.money(change)) (\(Fmt.pct(base > 0 ? change / base * 100 : 0, digits: 2))) ")
+                    .foregroundStyle(tone).fontWeight(.semibold)
+                 + Text(range.label).foregroundStyle(Theme.sub))
+                    .font(.system(size: 15)).monospacedDigit()
+                BalanceChart(points: pts, color: tone).frame(height: 190).padding(.top, 18)
+                RangePicker(range: $range, color: tone).padding(.top, 14)
+                Button { tab = .cashOut } label: {
+                    HStack {
+                        Text("Cash ready to trade").foregroundStyle(Theme.text)
+                        Spacer()
+                        Text(Fmt.usd(feed.live?.walletUsd)).fontWeight(.semibold).monospacedDigit().foregroundStyle(Theme.text)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.faint)
+                    }
+                    .font(.system(size: 16)).padding(.vertical, 16).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+                .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
+                .padding(.top, 16)
+                RealMoneyCard(live: feed.live, open: open.first) {
+                    if let o = open.first { detail = o } else { showResults = true }
+                }
+                .padding(.top, 20)
+                if !open.isEmpty {
+                    SectionTitle(text: "Holdings")
+                    ForEach(open) { t in
+                        let pct = t.openPnl.flatMap { p in t.size.map { $0 > 0 ? p / $0 * 100 : 0 } } ?? t.nowPct
+                        ListRow(title: t.symbol, sub: "\(Fmt.usd(t.size)) in · \(Fmt.ago(t.buyTs))", action: { detail = t }) {
+                            ResultPill(text: Fmt.pct(pct), value: pct)
+                        }
+                    }
+                    KeepCard(openCount: open.count, keepOn: feed.scoreboard?.keepOn ?? false).padding(.top, 12)
+                }
+                if !feed.homeStrategies.isEmpty {
+                    SectionTitle(text: "Strategies")
+                    ForEach(feed.homeStrategies) { s in
+                        let sub = s.isReal ? "Real money · \(Fmt.usd(LiveRules.buyUsd)) a trade" : "Paper · \(Fmt.int(s.trades)) trades"
+                        ListRow(title: s.name.replacingOccurrences(of: " in 5 min", with: ""), sub: sub, action: { strategy = s }) {
+                            Sparkline(values: runningPct(feed.paperResults(s.id)),
+                                      color: (s.avgPct ?? 0) < 0 ? Color.loss : Color.gain)
+                                .frame(width: 64, height: 28)
+                            ResultPill(text: Fmt.pct(s.avgPct), value: s.avgPct)
+                        }
+                    }
+                }
+                if !history.isEmpty {
+                    SectionTitle(text: "History")
+                    ForEach(Array(history)) { t in
+                        ListRow(title: "\(t.symbol) sold", sub: Fmt.clock(t.sellTs), action: { detail = t }) {
+                            Text(Fmt.money(t.pnl)).font(.system(size: 16, weight: .semibold)).monospacedDigit()
+                                .foregroundStyle(Color.tone(t.pnl))
+                            Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.faint)
+                        }
+                    }
+                }
+                Button { showResults = true } label: {
+                    HStack {
+                        Text("Is it working?").font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.text)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.faint)
+                    }
+                    .padding(.vertical, 16).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 12)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
             .padding(.top, 8)
             .padding(.bottom, navClearance)
             .redacted(reason: loading ? .placeholder : [])
@@ -45,6 +119,21 @@ struct HomeView: View {
         .refreshable { await store.userRefresh() }
         .sheet(isPresented: $showResults) { ResultsSheet(feed: feed) }
         .sheet(item: $detail) { TradeDetailSheet(trade: $0, feed: feed) }
+        .sheet(item: $strategy) { StrategyDetailSheet(strategy: $0, feed: feed) }
+    }
+
+    @ViewBuilder private func statusChip(_ live: LiveAccount?) -> some View {
+        let on = live?.isSetUp == true && live?.armed == true
+        Text(on ? "● Real money on" : (live?.isSetUp == true ? "● Paused" : "● Paper only"))
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(on ? Verdict.upText : Verdict.warnText)
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(on ? Verdict.upFill : Verdict.warnFill, in: Capsule())
+    }
+
+    private func runningPct(_ trades: [PaperTrade]) -> [Double] {
+        var sum = 0.0
+        return [0] + trades.map { sum += ($0.pnl10 ?? 0) * 10; return sum }
     }
 
     /// wallet plus open coins at their sell value (cash-out numbers), else the wallet alone

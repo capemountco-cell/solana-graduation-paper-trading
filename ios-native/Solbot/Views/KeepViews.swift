@@ -104,6 +104,6 @@ struct PinSetupSheet: View {
         .padding(24)
         .background(Theme.ground.ignoresSafeArea())
         .presentationDetents([.medium])
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
     }
 }

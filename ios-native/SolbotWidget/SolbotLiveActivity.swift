@@ -63,7 +63,7 @@ private struct LockScreenActivity: View {
     private let soft = Color(white: 0.85)
     private var chip: (text: String, bg: Color, fg: Color) {
         switch s.realOn {
-        case .some(true): return ("REAL MONEY · TODAY", Color.gain, Color(hex: 0x08170E))
+        case .some(true): return ("REAL MONEY · TODAY", Color.gainBright, Color(hex: 0x08170E))
         case .some(false): return ("PAPER ONLY · TODAY", Color(hex: 0xF5C04A), Color(hex: 0x1A1406))
         case .none: return ("TODAY", Color(hex: 0x2C2C2E), Color.white)
         }
@@ -102,7 +102,7 @@ private struct LockScreenActivity: View {
             if s.openTrades > 0 {
                 if s.keepOn == true {
                     Label("Kept · holding up to 3 h", systemImage: "checkmark.circle.fill")
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.gain)
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.gainBright)
                         .padding(.top, 4)
                 } else {
                     Button(intent: KeepCoinIntent()) {

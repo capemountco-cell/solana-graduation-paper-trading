@@ -87,14 +87,14 @@ extension Color {
     init(hex: UInt32) {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
-    // black theme again (build 41): soft green / coral read on near-black
-    static let gain = Color(hex: 0x7FD3A0)
-    static let loss = Color(hex: 0xE48A7A)
-    /// bright versions for black surfaces (Dynamic Island)
-    static let gainBright = Color(hex: 0x7FD3A0)
-    static let lossBright = Color(hex: 0xE48A7A)
+    // white theme (build 47): deep green / burnt orange, both 5:1+ on white and behind white text
+    static let gain = Color(hex: 0x087A3B)
+    static let loss = Color(hex: 0xC2410C)
+    /// bright versions for black surfaces (widgets, Lock Screen, Dynamic Island)
+    static let gainBright = Color(hex: 0x5EE08F)
+    static let lossBright = Color(hex: 0xFF8A65)
     static func toneBright(_ v: Double?) -> Color {
-        guard let v, v != 0 else { return Color(white: 0.7) }
+        guard let v, v != 0 else { return Color(white: 0.85) }
         return v > 0 ? .gainBright : .lossBright
     }
 
@@ -139,25 +139,26 @@ enum StrategyColor {
 /// Black palette (build 41, user Dec 7: "go back to the black design"), keeping the new layout: near-black ground,
 /// charcoal cards with hairline borders, warm off-white text; the primary pill is off-white with black text.
 enum Theme {
-    static let ground = Color(hex: 0x0C0C0D)
-    static let card = Color(hex: 0x161618)
-    static let chip = Color(hex: 0x1E1E21)
-    static let border = Color(hex: 0x26262A)
-    static let borderHi = Color(hex: 0x2E2E32)
-    static let selected = Color(hex: 0xECEBE8)
-    static let onSelected = Color(hex: 0x0C0C0D)
-    static let text = Color(hex: 0xECEBE8)
-    static let sub = Color(hex: 0xA3A29E)
-    static let muted = Color(hex: 0x8D8C88)
-    static let faint = Color(hex: 0x6F6E6A)
-    static let line = Color(hex: 0x1F1F21)
-    static let teal = Color(hex: 0x23485C)
-    static let mintFill = Color(hex: 0x12261B)
-    static let roseFill = Color(hex: 0x2A1412)
-    static let blueFill = Color(hex: 0x1A2440)
-    static let amberFill = Color(hex: 0x33280F)
-    /// accent for links, toggles and the live dot
-    static let accent = Color(hex: 0x5FD38F)
+    // white redesign (build 47, user Dec 13: "similar to Robinhood just in white"); every grey passes 4.5:1 on white
+    static let ground = Color.white
+    static let card = Color.white
+    static let chip = Color(hex: 0xF2F3F5)
+    static let border = Color(hex: 0xE8EAED)
+    static let borderHi = Color(hex: 0xDADCE0)
+    static let selected = Color(hex: 0x0B0B0C)
+    static let onSelected = Color.white
+    static let text = Color(hex: 0x0B0B0C)
+    static let sub = Color(hex: 0x5F6368)
+    static let muted = Color(hex: 0x666B70)
+    static let faint = Color(hex: 0x70757A)
+    static let line = Color(hex: 0xEEF0F2)
+    static let teal = Color(hex: 0xDDEFF5)
+    static let mintFill = Color(hex: 0xE3F6EA)
+    static let roseFill = Color(hex: 0xFDECE5)
+    static let blueFill = Color(hex: 0xE8EEFC)
+    static let amberFill = Color(hex: 0xFCF3DC)
+    /// accent for links, toggles, range buttons and the live dot
+    static let accent = Color(hex: 0x087A3B)
     // older names kept so every screen reads one palette
     static let brand = selected
     static let brandHi = accent
@@ -171,4 +172,8 @@ enum LiveRules {
     /// real trading pauses itself once closed trades have lost this share of the money put in
     static let lossStopPct = 0.5
     static let liveStartHour = 11 // Pacific; paper trades midnight-11 AM
+    /// the strategy real money follows, its family on Home, and its exits (exec_config, Dec 13)
+    static let realStrategy = "pump50_h15"
+    static let homeFamily = "pump50_"
+    static let buyUsd = 1.0
 }
