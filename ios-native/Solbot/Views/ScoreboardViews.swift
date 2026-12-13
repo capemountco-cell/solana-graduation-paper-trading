@@ -6,14 +6,14 @@ import SwiftUI
 
 enum Verdict {
     // black theme (build 41): deep fills, light text colours that pass 4.5:1 on them
-    static let upText = Color(hex: 0x8FE0AE)
-    static let downText = Color(hex: 0xF39A8B)
-    static let upFill = Color(hex: 0x12261B)
-    static let upStroke = Color(hex: 0x1F4A31)
-    static let downFill = Color(hex: 0x2A1412)
-    static let downStroke = Color(hex: 0x4A221D)
-    static let warnText = Color(hex: 0xF0C86E)
-    static let warnFill = Color(hex: 0x33280F)
+    static let upText = Color(hex: 0x087A3B)
+    static let downText = Color(hex: 0xC2410C)
+    static let upFill = Color(hex: 0xE3F6EA)
+    static let upStroke = Color(hex: 0xBFE6CD)
+    static let downFill = Color(hex: 0xFDECE5)
+    static let downStroke = Color(hex: 0xF5C9B8)
+    static let warnText = Color(hex: 0x8A5A00)
+    static let warnFill = Color(hex: 0xFCF3DC)
 
     static func text(_ v: Double?) -> Color {
         guard let v, abs(v) >= 0.005 else { return Theme.text }
@@ -106,7 +106,7 @@ struct FlowChips: View {
         Text(t).font(.system(size: 13)).lineLimit(1)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .foregroundStyle(Theme.text)
-            .background(Color.white.opacity(0.08), in: Capsule())
+            .background(Theme.chip, in: Capsule())
     }
 }
 

@@ -73,18 +73,21 @@ struct SolbotWidget: Widget {
         .configurationDisplayName("Solbot")
         .description("Worth now, today's real P&L and open trades.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline])
+        .containerBackgroundRemovable(false)
     }
 }
 
 struct SolbotWidgetView: View {
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var renderingMode
     var entry: SolbotEntry
 
     var body: some View {
         content
+            .foregroundStyle(renderingMode == .fullColor ? AnyShapeStyle(WTheme.text) : AnyShapeStyle(Color.white))
             .environment(\.colorScheme, .dark)
             .containerBackground(for: .widget) {
-                if isHome { Theme.ground } else { Color.clear }
+                if isHome { WTheme.ground } else { Color.clear }
             }
     }
 
@@ -108,10 +111,10 @@ struct SolbotWidgetView: View {
                 }
             default:
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Solbot").font(.subheadline).foregroundStyle(Theme.sub)
-                    Text("Can't reach the bot yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.text)
+                    Text("Solbot").font(.subheadline).foregroundStyle(WTheme.sub)
+                    Text("Can't reach the bot yet").font(.system(size: 15, weight: .semibold)).foregroundStyle(WTheme.text)
                     Spacer(minLength: 0)
-                    Text("Tries again in 15 min").font(.system(size: 10, design: .monospaced)).foregroundStyle(Theme.muted)
+                    Text("Tries again in 15 min").font(.system(size: 10, design: .monospaced)).foregroundStyle(WTheme.sub)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
@@ -119,13 +122,27 @@ struct SolbotWidgetView: View {
     }
 }
 
-// MARK: - Pieces (black design, build 42: always dark, whatever the phone's appearance)
+// MARK: - Pieces (black design: pure black, white numbers, light-grey labels; build 46 brightened every grey after
+// "I can't read the widget": the old 0x6F6E6A-0xA3A29E labels were too dim on black)
+
+/// widget palette: readable on pure black, and white in Clear/Tinted Home Screen modes where iOS drops the background
+enum WTheme {
+    static let ground = Color.black
+    static let text = Color.white
+    static let sub = Color(white: 0.85)
+    static let chip = Color(hex: 0x1C1C1E)
+}
+/// gain green / loss coral; zero or missing is white (the shared tone's .secondary is too dim on black)
+func wTone(_ v: Double?) -> Color {
+    guard let v, v != 0 else { return WTheme.text }
+    return v > 0 ? .gainBright : .lossBright
+}
 
 /// amber for "real money paused" (hot-market switch), green for "trading"
 let realPausedColor = Color(hex: 0xF0C86E)
-func realColor(_ on: Bool?) -> Color { on == nil ? Theme.sub : (on! ? Color.gain : realPausedColor) }
+func realColor(_ on: Bool?) -> Color { on == nil ? WTheme.sub : (on! ? Color.gainBright : realPausedColor) }
 
-private func mono(_ text: String, _ color: Color = Theme.muted, size: CGFloat = 10, weight: Font.Weight = .regular) -> some View {
+private func mono(_ text: String, _ color: Color = WTheme.sub, size: CGFloat = 10, weight: Font.Weight = .regular) -> some View {
     Text(text).font(.system(size: size, weight: weight, design: .monospaced)).foregroundStyle(color).lineLimit(1)
         .minimumScaleFactor(0.7)
 }
@@ -135,20 +152,20 @@ private func dot(_ c: Color) -> some View { Circle().fill(c).frame(width: 7, hei
 /// dark tile: small grey label over a value
 func blackTile(_ label: String, _ value: String, _ color: Color) -> some View {
     VStack(alignment: .leading, spacing: 1) {
-        Text(label).font(.system(size: 11)).foregroundStyle(Theme.sub).lineLimit(1)
+        Text(label).font(.system(size: 11)).foregroundStyle(WTheme.sub).lineLimit(1)
         Text(value).font(.system(size: 15, weight: .medium)).monospacedDigit().foregroundStyle(color)
             .lineLimit(1).minimumScaleFactor(0.7)
     }
     .padding(.horizontal, 12).padding(.vertical, 8)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Theme.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .background(WTheme.chip, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 }
 
 private struct Footer: View {
     var s: SolbotSnapshot
     var offline: Bool
     var body: some View {
-        mono((offline ? "offline · " : "") + "updated \(SolbotSnapshot.time(s.updatedAt)) · \(s.openTrades) open", Theme.faint)
+        mono((offline ? "offline · " : "") + "updated \(SolbotSnapshot.time(s.updatedAt)) · \(s.openTrades) open", WTheme.sub)
     }
 }
 
@@ -160,19 +177,19 @@ private struct SmallView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 dot(realColor(s.realOn))
-                Text("Solbot").font(.system(size: 12)).foregroundStyle(Theme.sub)
+                Text("Solbot").font(.system(size: 12)).foregroundStyle(WTheme.sub)
             }
             Spacer(minLength: 4)
-            Text("Today").font(.system(size: 12)).foregroundStyle(Theme.sub)
+            Text("Today").font(.system(size: 12)).foregroundStyle(WTheme.sub)
             Text(Fmt.money(s.todayPnl)).font(.system(size: 28, weight: .medium)).monospacedDigit()
-                .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.55)
-            Text("\(Fmt.usd(s.worth)) worth").font(.system(size: 13)).monospacedDigit().foregroundStyle(Theme.text)
+                .foregroundStyle(wTone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.55)
+            Text("\(Fmt.usd(s.worth)) worth").font(.system(size: 13)).monospacedDigit().foregroundStyle(WTheme.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 4)
             Text(s.realOn == false ? "Paused · paper only" : s.realText)
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(realColor(s.realOn)).lineLimit(1)
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Theme.chip, in: Capsule())
+                .background(WTheme.chip, in: Capsule())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -188,21 +205,21 @@ private struct MediumView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         dot(realColor(s.realOn))
-                        Text("Solbot · Worth now").font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
+                        Text("Solbot · Worth now").font(.system(size: 12)).foregroundStyle(WTheme.sub).lineLimit(1)
                     }
                     Text(Fmt.usd(s.worth)).font(.system(size: 30, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.55)
+                        .foregroundStyle(WTheme.text).lineLimit(1).minimumScaleFactor(0.55)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("Today · \(s.tradesText)").font(.system(size: 12)).foregroundStyle(Theme.sub).lineLimit(1)
+                    Text("Today · \(s.tradesText)").font(.system(size: 12)).foregroundStyle(WTheme.sub).lineLimit(1)
                     Text(Fmt.money(s.todayPnl)).font(.system(size: 30, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.55)
+                        .foregroundStyle(wTone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.55)
                 }
             }
             HStack(spacing: 8) {
                 blackTile("Real money", s.realText, realColor(s.realOn))
-                blackTile(s.lastSymbol ?? "Latest trade", s.lastText ?? Fmt.dash, Color.tone(s.lastValue))
+                blackTile(s.lastSymbol ?? "Latest trade", s.lastText ?? Fmt.dash, wTone(s.lastValue))
             }
             Spacer(minLength: 0)
             Footer(s: s, offline: offline)

@@ -7,14 +7,14 @@ struct SolbotLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: SolbotActivityAttributes.self) { ctx in
             LockScreenActivity(s: ctx.state)
-                .activityBackgroundTint(Color(hex: 0x0A0A0B))
-                .activitySystemActionForegroundColor(Theme.text)
+                .activityBackgroundTint(Color.black)
+                .activitySystemActionForegroundColor(Color.white)
         } dynamicIsland: { ctx in
             let s = ctx.state
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Worth now").font(.caption2).foregroundStyle(Color(white: 0.72))
+                        Text("Worth now").font(.caption2).foregroundStyle(Color(white: 0.85))
                         Text(Fmt.usd(s.worth)).font(.system(size: 18, weight: .semibold)).monospacedDigit()
                             .foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.6)
                     }
@@ -22,7 +22,7 @@ struct SolbotLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text("Today · \(s.tradesText)").font(.caption2).foregroundStyle(Color(white: 0.72)).lineLimit(1)
+                        Text("Today · \(s.tradesText)").font(.caption2).foregroundStyle(Color(white: 0.85)).lineLimit(1)
                         Text(Fmt.money(s.todayPnl)).font(.system(size: 18, weight: .semibold, design: .monospaced))
                             .foregroundStyle(Color.toneBright(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.6)
                     }
@@ -33,7 +33,7 @@ struct SolbotLiveActivity: Widget {
                         Text("\(s.openTrades) open").foregroundStyle(Color.white)
                         Spacer(minLength: 4)
                         if let sym = s.lastSymbol {
-                            Text(sym).foregroundStyle(Color(white: 0.72)).lineLimit(1)
+                            Text(sym).foregroundStyle(Color(white: 0.85)).lineLimit(1)
                             Text(s.lastText ?? "").foregroundStyle(Color.toneBright(s.lastValue)).lineLimit(1)
                         }
                     }
@@ -60,12 +60,12 @@ struct SolbotLiveActivity: Widget {
 private struct LockScreenActivity: View {
     var s: SolbotSnapshot
 
-    private let soft = Color(hex: 0xB9B8B3)
+    private let soft = Color(white: 0.85)
     private var chip: (text: String, bg: Color, fg: Color) {
         switch s.realOn {
-        case .some(true): return ("REAL MONEY · TODAY", Color.gain, Color(hex: 0x08170E))
+        case .some(true): return ("REAL MONEY · TODAY", Color.gainBright, Color(hex: 0x08170E))
         case .some(false): return ("PAPER ONLY · TODAY", Color(hex: 0xF5C04A), Color(hex: 0x1A1406))
-        case .none: return ("TODAY", Theme.chip, Theme.text)
+        case .none: return ("TODAY", Color(hex: 0x2C2C2E), Color.white)
         }
     }
 
@@ -83,13 +83,13 @@ private struct LockScreenActivity: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Today if sold now").font(.system(size: 13)).foregroundStyle(soft)
                     Text(Fmt.money(s.todayPnl)).font(.system(size: 44, weight: .heavy)).monospacedDigit()
-                        .foregroundStyle(Color.tone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(s.todayPnl == 0 ? Color.white : Color.toneBright(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.5)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("Worth now").font(.system(size: 13)).foregroundStyle(soft)
                     Text(Fmt.usd(s.worth)).font(.system(size: 28, weight: .heavy)).monospacedDigit()
-                        .foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
             .padding(.top, 2)
@@ -102,7 +102,7 @@ private struct LockScreenActivity: View {
             if s.openTrades > 0 {
                 if s.keepOn == true {
                     Label("Kept · holding up to 3 h", systemImage: "checkmark.circle.fill")
-                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.gain)
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.gainBright)
                         .padding(.top, 4)
                 } else {
                     Button(intent: KeepCoinIntent()) {
@@ -121,7 +121,7 @@ private struct LockScreenActivity: View {
             }
         }
         .padding(.horizontal, 18).padding(.vertical, 16)
-        .background(Color(hex: 0x0A0A0B))
+        .background(Color.black)
         .environment(\.colorScheme, .dark)
     }
 
