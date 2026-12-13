@@ -32,14 +32,19 @@ final class FeedStore: ObservableObject {
     }
 
     private var pollTask: Task<Void, Never>?
-    private let session: URLSession = {
+    private var session = FeedStore.makeSession()
+    /// true until the first refresh after (re)opening the app has landed: that request gets a short timeout so a dead
+    /// connection is dropped and retried within seconds instead of hanging for the full 12 s
+    private var firstAfterOpen = true
+
+    private static func makeSession() -> URLSession {
         let c = URLSessionConfiguration.default
         c.timeoutIntervalForRequest = 12
         c.timeoutIntervalForResource = 20
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
         c.waitsForConnectivity = false
         return URLSession(configuration: c)
-    }()
+    }
 
     private static var cacheURL: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("solbot-feed.json")
@@ -76,6 +81,17 @@ final class FeedStore: ObservableObject {
         pollTask = nil
     }
 
+    /// Opening the app (user, Dec 13: "It needs to auto load I shouldn't have to pull down to refresh every time I open
+    /// the app"): drop the old connections (sockets left from before iOS suspended the app can hang the first request
+    /// until it times out) and start polling again at once, even if a poll loop survived (inactive -> active).
+    func reopen() {
+        stop()
+        session.invalidateAndCancel()
+        session = Self.makeSession()
+        firstAfterOpen = true
+        start()
+    }
+
     /// Pull-to-refresh: waits for a refresh already in flight (the 5 s poll) instead of returning at once, then fetches
     /// fresh numbers, so the spinner stays until new data has landed; a light tap confirms it.
     func userRefresh() async {
@@ -100,12 +116,14 @@ final class FeedStore: ObservableObject {
         do {
             var req = URLRequest(url: Self.feedURL)
             req.setValue("application/json", forHTTPHeaderField: "Accept")
+            if firstAfterOpen { req.timeoutInterval = 8 } // the feed answers in 2-6 s; past 8 s the connection is dead
             let (data, resp) = try await session.data(for: req)
             if let http = resp as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }
             let parsed = try FeedParse.feed(from: data)
             feed = parsed
+            firstAfterOpen = false
             lastUpdated = Date()
             error = nil
             failingSince = nil

@@ -22,7 +22,7 @@ struct SolbotApp: App {
                 .task { store.start(); LiveActivityController.shared.foreground(store.feed) }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
-                        store.start()
+                        store.reopen() // fresh numbers on every open, no pull-to-refresh needed
                         LiveActivityController.shared.foreground(store.feed)
                     } else if phase == .background { store.stop(); Notifier.scheduleBackground() }
                 }
