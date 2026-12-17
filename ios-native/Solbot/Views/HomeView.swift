@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var showResults = false
     @State private var detail: ExecTrade?
     @State private var strategy: Strategy?
+    @State private var showCheck = false
     @State private var range: ChartRange = .day
 
     init(tab: Binding<AppTab>, onSearch: @escaping () -> Void = {}) { self._tab = tab; self.onSearch = onSearch }
@@ -75,17 +76,21 @@ struct HomeView: View {
                     }
                     KeepCard(openCount: open.count, keepOn: feed.scoreboard?.keepOn ?? false).padding(.top, 12)
                 }
-                if !feed.homeStrategies.isEmpty {
-                    SectionTitle(text: "Strategies")
-                    ForEach(feed.homeStrategies) { s in
-                        let sub = s.isReal ? "Real money · \(Fmt.usd(LiveRules.buyUsd)) a trade" : "Paper · \(Fmt.int(s.trades)) trades"
-                        ListRow(title: s.name.replacingOccurrences(of: " in 5 min", with: ""), sub: sub, action: { strategy = s }) {
-                            Sparkline(values: runningPct(feed.paperResults(s.id)),
-                                      color: (s.avgPct ?? 0) < 0 ? Color.loss : Color.gain)
-                                .frame(width: 64, height: 28)
-                            ResultPill(text: Fmt.pct(s.avgPct), value: s.avgPct)
+                // Dec 17 (build 49): paper trading's 100-trade check replaces the "up 50% in 5 min" list; real money stays off
+                // until a strategy passes it and the real-price test account agrees.
+                ReadyCheckCard(feed: feed) { showCheck = true }.padding(.top, 20)
+                if !feed.paperCheck.isEmpty {
+                    SectionTitle(text: "Paper strategies")
+                    ForEach(feed.paperCheck.sorted { ($0.avgWoTop3 ?? -.infinity) > ($1.avgWoTop3 ?? -.infinity) }.prefix(5)) { r in
+                        PaperCheckRowView(row: r) {
+                            if let s = feed.strategies.first(where: { $0.id == r.id }) { strategy = s } else { showCheck = true }
                         }
                     }
+                    Button { showCheck = true } label: {
+                        Text("See all \(feed.paperCheck.count) strategies ›").font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Theme.accent).padding(.vertical, 12)
+                    }
+                    .buttonStyle(.plain)
                 }
                 if !history.isEmpty {
                     SectionTitle(text: "History")
@@ -120,6 +125,7 @@ struct HomeView: View {
         .sheet(isPresented: $showResults) { ResultsSheet(feed: feed) }
         .sheet(item: $detail) { TradeDetailSheet(trade: $0, feed: feed) }
         .sheet(item: $strategy) { StrategyDetailSheet(strategy: $0, feed: feed) }
+        .sheet(isPresented: $showCheck) { ReadyCheckSheet(feed: feed) }
     }
 
     @ViewBuilder private func statusChip(_ live: LiveAccount?) -> some View {
@@ -345,8 +351,8 @@ private struct PracticeSection: View {
                 side("Real money today", paper.livePnlSince, paper.liveTradesSince, tint: Color.gain)
                 side("Paper today", paper.pnl, paper.trades, tint: .secondary)
             }
-            // challenger (user, Dec 8): restarts each midnight at the real balance and trades the best strategy of the last 48 h
-            Text("Restarts every midnight at the real balance (\(Fmt.usd(paper.bankroll)) today) and trades \(feed.strategyName(paper.strategy)) at \(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash) per trade: the best paper strategy of the last 48 hours. The gap shows where we could be.")
+            // challenger (user, Dec 8; Dec 17: starts at $50 or the real balance if more, picked by the 100-trade check)
+            Text("Restarts every midnight at \(Fmt.usd(paper.bankroll)) and trades \(feed.strategyName(paper.strategy)) at \(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash) per trade on real prices: the paper strategy with the best last 100 trades without its 3 best coins.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
             Text("Follows \(feed.strategyName(paper.strategy)) on real Jupiter prices. No real money.")

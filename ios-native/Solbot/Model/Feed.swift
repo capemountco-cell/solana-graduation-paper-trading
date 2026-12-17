@@ -26,6 +26,34 @@ struct Feed {
     var cashout: CashOutCheck? = nil
     /// Home "Am I up?" numbers: today, since the last rule change, all time, and whether picking/selling work
     var scoreboard: Scoreboard? = nil
+    /// "Ready for real money?" (feed key `paper_check`, view solbot.v_paper_check): each strategy's last 100 paper trades
+    var paperCheck: [PaperCheckRow] = []
+    /// the real-price test account's record since real money was switched off (feed key `paper_test`)
+    var paperTest: PaperTestRecord? = nil
+}
+
+/// One strategy's last 100 closed paper trades (user, Dec 17: "see how things are going with the 100 plus trades").
+/// `avgWoTop3` leaves out its 3 best trades, so one or two huge coins can't carry it; `passes` = 100 trades and that above 0%.
+struct PaperCheckRow: Identifiable {
+    var id: String
+    var name: String
+    var trades: Double?
+    var avgPct: Double?
+    var avgWoTop3: Double?
+    var medianPct: Double?
+    var winPct: Double?
+    var zeroPct: Double?
+    var from: Date?
+    var passes: Bool
+}
+
+/// The test account (real Jupiter prices, no real money) since real money was switched off.
+struct PaperTestRecord {
+    var trades: Double?
+    var wins: Double?
+    var pnl: Double?
+    var traded: Double?
+    var since: Date?
 }
 
 /// The answer-first numbers on Home (feed key `scoreboard`, view solbot.v_scoreboard). Real money only.
@@ -445,7 +473,18 @@ enum FeedParse {
                              trading: num(c["trading_usd"]), solEffect: num(c["sol_effect_usd"]),
                              breakevenSol: num(c["breakeven_sol_usd"]), avgInSol: num(c["avg_in_sol_usd"]))
             },
-            scoreboard: obj(root["scoreboard"]).map(FeedParse.scoreboard)
+            scoreboard: obj(root["scoreboard"]).map(FeedParse.scoreboard),
+            paperCheck: list(root["paper_check"]).compactMap { r in
+                guard let id = str(r["strategy"]) else { return nil }
+                return PaperCheckRow(id: id, name: str(r["name"]) ?? id, trades: num(r["n"]), avgPct: num(r["avg_pct"]),
+                                     avgWoTop3: num(r["avg_wo_top3_pct"]), medianPct: num(r["median_pct"]),
+                                     winPct: num(r["win_pct"]), zeroPct: num(r["zero_pct"]), from: date(r["from_ts"]),
+                                     passes: bool(r["passes"]) ?? false)
+            },
+            paperTest: obj(root["paper_test"]).map { t in
+                PaperTestRecord(trades: num(t["trades"]), wins: num(t["wins"]), pnl: num(t["pnl_usd"]),
+                                traded: num(t["traded_usd"]), since: date(t["since_ts"]))
+            }
         )
     }
 

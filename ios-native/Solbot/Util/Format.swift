@@ -172,8 +172,9 @@ enum LiveRules {
     /// real trading pauses itself once closed trades have lost this share of the money put in
     static let lossStopPct = 0.5
     static let liveStartHour = 11 // Pacific; paper trades midnight-11 AM
-    /// the strategy real money follows, its family on Home, and its exits (exec_config, Dec 13)
-    static let realStrategy = "pump50_h15"
+    /// the strategy real money follows, its family on Home, and its exits (exec_config, Dec 13).
+    /// Dec 15: real money is off (user: "keep it off and let paper run"), so no strategy is marked as real.
+    static let realStrategy = ""
     static let homeFamily = "pump50_"
     static let buyUsd = 1.0
 }
