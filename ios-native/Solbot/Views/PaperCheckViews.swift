@@ -1,15 +1,19 @@
 import SwiftUI
 
 /// "Ready for real money?" (build 49, user Dec 17: "Is paper trading built into the app properly so I can see how things are
-/// going with the 100 plus trades"). Real money stays off until a strategy passes two checks (agreed Dec 15-16):
-///   1. its last 100 paper trades average above 0% even without its 3 best trades (feed `paper_check`), and
+/// going with the 100 plus trades"). Real money stays off until a strategy passes two checks:
+///   1. its last 100 paper trades average above 0%, still above 0% without the single best trade, with at most 30% going to
+///      zero (feed `paper_check`; Dec 17, user: "keep a loss low but always obtain the major coins ... when we win we win big"), and
 ///   2. the test account, which trades on real Jupiter prices with no real money, agrees over 20+ trades (feed `paper_test`).
 enum PaperCheck {
     static let testTradesNeeded = 20.0
 
-    static func best(_ feed: Feed) -> PaperCheckRow? {
-        feed.paperCheck.max { ($0.avgWoTop3 ?? -.infinity) < ($1.avgWoTop3 ?? -.infinity) }
+    /// passing strategies first, then by average without the single best trade
+    static func ranked(_ feed: Feed) -> [PaperCheckRow] {
+        feed.paperCheck.sorted { ($0.passes ? 1 : 0, $0.avgWoTop1 ?? -.infinity) > ($1.passes ? 1 : 0, $1.avgWoTop1 ?? -.infinity) }
     }
+
+    static func best(_ feed: Feed) -> PaperCheckRow? { ranked(feed).first }
 
     static func testAgrees(_ t: PaperTestRecord?) -> Bool {
         guard let t, let n = t.trades, let pnl = t.pnl else { return false }
@@ -58,10 +62,10 @@ struct ReadyCheckCard: View {
 
     private func message(_ best: PaperCheckRow?) -> String {
         guard let b = best else { return "Paper results are loading." }
-        let lead = "\(b.name): \(Fmt.pct(b.avgWoTop3)) a trade over its last \(Fmt.int(b.trades)) paper trades without its 3 best coins"
+        let lead = "\(b.name): \(Fmt.pct(b.avgPct)) a trade over its last \(Fmt.int(b.trades)) paper trades. Wins average \(Fmt.pct(b.avgWinPct)), losses \(Fmt.pct(b.avgLossPct))"
         if b.passes { return "\(lead). Paper check passed." }
         if (b.trades ?? 0) < 100 { return "\(lead). Needs 100 trades." }
-        return "\(lead). Needs to be above 0%."
+        return "\(lead). Needs to stay above 0% without its best coin."
     }
 }
 
@@ -71,7 +75,7 @@ struct PaperCheckRowView: View {
     var action: () -> Void
 
     var body: some View {
-        ListRow(title: row.name, sub: "Without best 3: \(Fmt.pct(row.avgWoTop3)) · typical \(Fmt.pct(row.medianPct))", action: action) {
+        ListRow(title: row.name, sub: "Wins \(Fmt.pct(row.avgWinPct)) · losses \(Fmt.pct(row.avgLossPct)) · \(Fmt.share(row.doublePct)) doubled", action: action) {
             if row.passes {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.gain).accessibilityLabel("Passes")
             }
@@ -87,7 +91,7 @@ struct ReadyCheckSheet: View {
     @State private var strategy: Strategy?
 
     var body: some View {
-        let rows = feed.paperCheck.sorted { ($0.avgWoTop3 ?? -.infinity) > ($1.avgWoTop3 ?? -.infinity) }
+        let rows = PaperCheck.ranked(feed)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Button { dismiss() } label: {
@@ -100,7 +104,7 @@ struct ReadyCheckSheet: View {
                 Text(PaperCheck.ready(feed) ? "Yes: both checks pass." : "Not yet. Real money stays off.")
                     .font(.system(size: 17)).foregroundStyle(PaperCheck.ready(feed) ? Verdict.upText : Theme.text).padding(.top, 6)
                 VStack(alignment: .leading, spacing: 10) {
-                    step(1, "A strategy's last 100 paper trades must average above 0% even after leaving out its 3 best coins. A few huge coins can't carry it.",
+                    step(1, "Small losses, big wins: a strategy's last 100 paper trades must average above 0%, still be above 0% without its single best coin, and no more than 30% of trades may go to zero.",
                          done: PaperCheck.best(feed)?.passes ?? false)
                     step(2, PaperCheck.testLine(feed.paperTest), done: PaperCheck.testAgrees(feed.paperTest))
                 }
@@ -120,10 +124,11 @@ struct ReadyCheckSheet: View {
                             }
                             HStack(spacing: 0) {
                                 stat("Average", Fmt.pct(r.avgPct), r.avgPct)
-                                stat("Without best 3", Fmt.pct(r.avgWoTop3), r.avgWoTop3)
-                                stat("Typical", Fmt.pct(r.medianPct), r.medianPct)
+                                stat("Without best", Fmt.pct(r.avgWoTop1), r.avgWoTop1)
+                                stat("Avg win", Fmt.pct(r.avgWinPct), r.avgWinPct)
+                                stat("Avg loss", Fmt.pct(r.avgLossPct), r.avgLossPct)
                             }
-                            Text("\(Fmt.int(r.trades)) trades · \(Fmt.share(r.winPct)) won · \(Fmt.share(r.zeroPct)) went to zero")
+                            Text("\(Fmt.int(r.trades)) trades · \(Fmt.share(r.winPct)) won · \(Fmt.share(r.doublePct)) doubled · best \(Fmt.pct(r.bestPct, digits: 0)) · \(Fmt.share(r.zeroPct)) went to zero")
                                 .font(.system(size: 13)).foregroundStyle(Theme.sub)
                         }
                         .padding(.vertical, 14).contentShape(Rectangle())
@@ -131,7 +136,7 @@ struct ReadyCheckSheet: View {
                     .buttonStyle(.plain)
                     .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
                 }
-                Text("Paper trades use no money. Percent results are per trade, after fees. \"Typical\" is the middle trade: half did better, half worse.")
+                Text("Paper trades use no money. Percent results are per trade, after fees. \"Without best\" leaves out the single best trade, so one lucky coin can't carry a strategy.")
                     .font(.system(size: 13)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true).padding(.top, 16)
             }
             .padding(.horizontal, 24).padding(.bottom, 40)

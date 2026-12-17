@@ -81,7 +81,7 @@ struct HomeView: View {
                 ReadyCheckCard(feed: feed) { showCheck = true }.padding(.top, 20)
                 if !feed.paperCheck.isEmpty {
                     SectionTitle(text: "Paper strategies")
-                    ForEach(feed.paperCheck.sorted { ($0.avgWoTop3 ?? -.infinity) > ($1.avgWoTop3 ?? -.infinity) }.prefix(5)) { r in
+                    ForEach(PaperCheck.ranked(feed).prefix(5)) { r in
                         PaperCheckRowView(row: r) {
                             if let s = feed.strategies.first(where: { $0.id == r.id }) { strategy = s } else { showCheck = true }
                         }
@@ -352,7 +352,7 @@ private struct PracticeSection: View {
                 side("Paper today", paper.pnl, paper.trades, tint: .secondary)
             }
             // challenger (user, Dec 8; Dec 17: starts at $50 or the real balance if more, picked by the 100-trade check)
-            Text("Restarts every midnight at \(Fmt.usd(paper.bankroll)) and trades \(feed.strategyName(paper.strategy)) at \(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash) per trade on real prices: the paper strategy with the best last 100 trades without its 3 best coins.")
+            Text("Restarts every midnight at \(Fmt.usd(paper.bankroll)) and trades \(feed.strategyName(paper.strategy)) at \(paper.sizePct.map { Fmt.share($0 * 100) } ?? Fmt.dash) per trade on real prices: the paper strategy with the best last 100 trades, selling like paper does (−22% stop, trail, no early profit-taking).")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
             Text("Follows \(feed.strategyName(paper.strategy)) on real Jupiter prices. No real money.")

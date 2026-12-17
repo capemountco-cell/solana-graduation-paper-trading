@@ -33,13 +33,19 @@ struct Feed {
 }
 
 /// One strategy's last 100 closed paper trades (user, Dec 17: "see how things are going with the 100 plus trades").
-/// `avgWoTop3` leaves out its 3 best trades, so one or two huge coins can't carry it; `passes` = 100 trades and that above 0%.
+/// Big winners are the point ("keep a loss low but always obtain the major coins"): `passes` = 100 trades, average above 0%,
+/// still above 0% without the single best trade (`avgWoTop1`), and at most 30% of trades going to zero.
 struct PaperCheckRow: Identifiable {
     var id: String
     var name: String
     var trades: Double?
     var avgPct: Double?
+    var avgWoTop1: Double?
     var avgWoTop3: Double?
+    var avgWinPct: Double?
+    var avgLossPct: Double?
+    var doublePct: Double?
+    var bestPct: Double?
     var medianPct: Double?
     var winPct: Double?
     var zeroPct: Double?
@@ -477,7 +483,9 @@ enum FeedParse {
             paperCheck: list(root["paper_check"]).compactMap { r in
                 guard let id = str(r["strategy"]) else { return nil }
                 return PaperCheckRow(id: id, name: str(r["name"]) ?? id, trades: num(r["n"]), avgPct: num(r["avg_pct"]),
-                                     avgWoTop3: num(r["avg_wo_top3_pct"]), medianPct: num(r["median_pct"]),
+                                     avgWoTop1: num(r["avg_wo_top1_pct"]), avgWoTop3: num(r["avg_wo_top3_pct"]),
+                                     avgWinPct: num(r["avg_win_pct"]), avgLossPct: num(r["avg_loss_pct"]),
+                                     doublePct: num(r["double_pct"]), bestPct: num(r["best_pct"]), medianPct: num(r["median_pct"]),
                                      winPct: num(r["win_pct"]), zeroPct: num(r["zero_pct"]), from: date(r["from_ts"]),
                                      passes: bool(r["passes"]) ?? false)
             },
