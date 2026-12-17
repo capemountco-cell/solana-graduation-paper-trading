@@ -180,13 +180,13 @@ private struct SmallView: View {
                 Text("Solbot").font(.system(size: 12)).foregroundStyle(WTheme.sub)
             }
             Spacer(minLength: 4)
-            Text("Today").font(.system(size: 12)).foregroundStyle(WTheme.sub)
+            Text(s.paperMode == true ? "Test today" : "Today").font(.system(size: 12)).foregroundStyle(WTheme.sub)
             Text(Fmt.money(s.todayPnl)).font(.system(size: 28, weight: .medium)).monospacedDigit()
                 .foregroundStyle(wTone(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.55)
             Text("\(Fmt.usd(s.worth)) worth").font(.system(size: 13)).monospacedDigit().foregroundStyle(WTheme.text)
                 .lineLimit(1).minimumScaleFactor(0.7)
             Spacer(minLength: 4)
-            Text(s.realOn == false ? "Paused · paper only" : s.realText)
+            Text(s.paperMode == true ? "Paper test" : (s.realOn == false ? "Paused · paper only" : s.realText))
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(realColor(s.realOn)).lineLimit(1)
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(WTheme.chip, in: Capsule())
@@ -205,7 +205,7 @@ private struct MediumView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         dot(realColor(s.realOn))
-                        Text("Solbot · Worth now").font(.system(size: 12)).foregroundStyle(WTheme.sub).lineLimit(1)
+                        Text(s.paperMode == true ? "Paper test · worth" : "Solbot · Worth now").font(.system(size: 12)).foregroundStyle(WTheme.sub).lineLimit(1)
                     }
                     Text(Fmt.usd(s.worth)).font(.system(size: 30, weight: .medium)).monospacedDigit()
                         .foregroundStyle(WTheme.text).lineLimit(1).minimumScaleFactor(0.55)
@@ -218,7 +218,11 @@ private struct MediumView: View {
                 }
             }
             HStack(spacing: 8) {
-                blackTile("Real money", s.realText, realColor(s.realOn))
+                if s.paperMode == true, let sym = s.bestSymbol {
+                    blackTile("Best this week · \(sym)", Fmt.pct(s.bestPct, digits: 0), wTone(s.bestPct))
+                } else {
+                    blackTile("Real money", s.realText, realColor(s.realOn))
+                }
                 blackTile(s.lastSymbol ?? "Latest trade", s.lastText ?? Fmt.dash, wTone(s.lastValue))
             }
             Spacer(minLength: 0)
@@ -235,7 +239,7 @@ private struct RectangularView: View {
         VStack(alignment: .leading, spacing: 1) {
             Text("Solbot \(Fmt.usd(s.worth, digits: 0))").font(.headline).lineLimit(1).widgetAccentable()
             Text("\(Fmt.money(s.todayPnl)) today · \(s.tradesText)").font(.caption).monospacedDigit().lineLimit(1)
-            Text("\(s.openTrades) open · real \(s.realText.lowercased())").font(.caption).monospacedDigit()
+            Text(s.paperMode == true ? "\(s.openTrades) open · paper test" : "\(s.openTrades) open · real \(s.realText.lowercased())").font(.caption).monospacedDigit()
                 .foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

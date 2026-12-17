@@ -62,6 +62,13 @@ struct HomeView: View {
                 .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
                 .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
                 .padding(.top, 16)
+                // build 51: while real money is off, the test account and the week's big paper winners come first
+                if feed.live?.armed != true {
+                    PaperTestCard(feed: feed) { detail = $0 }.padding(.top, 20)
+                    BigWinsSection(feed: feed) { w in
+                        if let s = feed.strategies.first(where: { $0.id == w.strategy }) { strategy = s } else { showCheck = true }
+                    }
+                }
                 RealMoneyCard(live: feed.live, open: open.first) {
                     if let o = open.first { detail = o } else { showResults = true }
                 }

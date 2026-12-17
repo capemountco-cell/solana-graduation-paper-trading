@@ -30,6 +30,12 @@ struct SolbotSnapshot: Codable, Hashable {
     var todayWon: Int? = nil
     /// Keep is on for the open coin(s)
     var keepOn: Bool? = nil
+    /// true while real money is off: every number above is the test account (real Jupiter prices, no real money),
+    /// which restarts every midnight Pacific (user, Dec 17: "All I see is this", the lock screen showed $0.00 of real money)
+    var paperMode: Bool? = nil
+    /// the week's best paper coin in a strategy that passes the check ("inu", +842%)
+    var bestSymbol: String? = nil
+    var bestPct: Double? = nil
 
     /// Midnight in America/Los_Angeles: "today" for real trading, whatever the phone's own time zone is.
     static func pacificStartOfDay(_ now: Date) -> Date {
@@ -53,6 +59,37 @@ struct SolbotSnapshot: Codable, Hashable {
     }
 
     init(feed: Feed, now: Date = Date()) {
+        updatedAt = now
+        realOn = feed.scoreboard?.realOn
+        bestSymbol = feed.bigWins.first?.symbol
+        bestPct = feed.bigWins.first?.pnlPct
+        if realOn != true, let test = feed.paper {
+            // real money off: show the test account instead of an idle real wallet
+            paperMode = true
+            let trades = feed.paperTrades.filter { !Feed.hiddenStatuses.contains($0.status) }
+            let openTrades = trades.filter { $0.isOpen }
+            let openPnl = openTrades.compactMap { $0.openPnl }.reduce(0, +)
+            worth = test.balance.map { $0 + openPnl }
+            todayPnl = (test.pnl ?? 0) + openPnl
+            todayTrades = test.trades.map { Int($0) } ?? trades.filter { $0.status == "closed" }.count
+            todayWon = test.wins.map { Int($0) }
+            self.openTrades = openTrades.count
+            lossRoom = nil
+            keepOn = nil
+            let latest = trades.max { ($0.buyTs ?? .distantPast) < ($1.buyTs ?? .distantPast) }
+            lastSymbol = latest?.symbol
+            if let t = latest {
+                if t.isOpen {
+                    lastText = t.nowPct.map { "open \(Fmt.pct($0))" } ?? "open"
+                    lastValue = t.nowPct
+                } else {
+                    lastText = Fmt.money(t.pnl)
+                    lastValue = t.pnl
+                }
+            }
+            return
+        }
+        paperMode = false
         let trades = feed.shownLiveTrades
         let start = Self.pacificStartOfDay(now)
         let today = trades.filter { $0.status == "closed" && ($0.sellTs.map { $0 >= start } ?? false) }
@@ -84,8 +121,6 @@ struct SolbotSnapshot: Codable, Hashable {
                 lastValue = t.pnl
             }
         }
-        updatedAt = now
-        realOn = feed.scoreboard?.realOn
         keepOn = feed.scoreboard?.keepOn
     }
 
@@ -104,6 +139,12 @@ struct SolbotSnapshot: Codable, Hashable {
         if todayTrades == 0 { return "no trades yet" }
         let w = todayWon ?? 0
         return "\(w) won · \(max(0, todayTrades - w)) lost"
+    }
+
+    /// "Best paper coin this week: inu +842%"
+    var bestText: String? {
+        guard let sym = bestSymbol, let p = bestPct else { return nil }
+        return "Best paper coin this week: \(sym) \(Fmt.pct(p, digits: 0))"
     }
 
     var realText: String { realOn == nil ? "—" : (realOn! ? "Trading" : "Paused") }

@@ -30,6 +30,21 @@ struct Feed {
     var paperCheck: [PaperCheckRow] = []
     /// the real-price test account's record since real money was switched off (feed key `paper_test`)
     var paperTest: PaperTestRecord? = nil
+    /// the week's biggest paper winners (+100% or more) in strategies that pass the check (feed key `big_wins`)
+    var bigWins: [BigWin] = []
+}
+
+/// One coin a passing paper strategy sold for +100% or more in the last 7 days, and what the test account made on it.
+struct BigWin: Identifiable {
+    var id: String
+    var symbol: String
+    var strategy: String
+    var pnlPct: Double?
+    var peakPct: Double?
+    var entry: Date?
+    var exit: Date?
+    /// the real-price test account's result on the same coin (nil = it didn't buy it)
+    var testPct: Double?
 }
 
 /// One strategy's last 100 closed paper trades (user, Dec 17: "see how things are going with the 100 plus trades").
@@ -60,6 +75,9 @@ struct PaperTestRecord {
     var pnl: Double?
     var traded: Double?
     var since: Date?
+    /// the test account's starting balance and strategy (kv challenger, reset every midnight Pacific)
+    var start: Double? = nil
+    var strategy: String? = nil
 }
 
 /// The answer-first numbers on Home (feed key `scoreboard`, view solbot.v_scoreboard). Real money only.
@@ -491,7 +509,14 @@ enum FeedParse {
             },
             paperTest: obj(root["paper_test"]).map { t in
                 PaperTestRecord(trades: num(t["trades"]), wins: num(t["wins"]), pnl: num(t["pnl_usd"]),
-                                traded: num(t["traded_usd"]), since: date(t["since_ts"]))
+                                traded: num(t["traded_usd"]), since: date(t["since_ts"]),
+                                start: num(t["start_usd"]), strategy: str(t["strategy"]))
+            },
+            bigWins: list(root["big_wins"]).compactMap { w in
+                guard let id = str(w["mint"]) else { return nil }
+                return BigWin(id: id, symbol: str(w["symbol"]) ?? "?", strategy: str(w["strategy"]) ?? "",
+                              pnlPct: num(w["pnl_pct"]), peakPct: num(w["peak_pct"]), entry: date(w["entry_ts"]),
+                              exit: date(w["exit_ts"]), testPct: num(w["test_pct"]))
             }
         )
     }

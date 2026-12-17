@@ -14,7 +14,7 @@ struct SolbotLiveActivity: Widget {
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Worth now").font(.caption2).foregroundStyle(Color(white: 0.85))
+                        Text(s.paperMode == true ? "Test account" : "Worth now").font(.caption2).foregroundStyle(Color(white: 0.85))
                         Text(Fmt.usd(s.worth)).font(.system(size: 18, weight: .semibold)).monospacedDigit()
                             .foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.6)
                     }
@@ -61,7 +61,9 @@ private struct LockScreenActivity: View {
     var s: SolbotSnapshot
 
     private let soft = Color(white: 0.85)
+    private var paper: Bool { s.paperMode == true }
     private var chip: (text: String, bg: Color, fg: Color) {
+        if paper { return ("PAPER TEST · REAL PRICES", Color(hex: 0xF5C04A), Color(hex: 0x1A1406)) }
         switch s.realOn {
         case .some(true): return ("REAL MONEY · TODAY", Color.gainBright, Color(hex: 0x08170E))
         case .some(false): return ("PAPER ONLY · TODAY", Color(hex: 0xF5C04A), Color(hex: 0x1A1406))
@@ -81,13 +83,13 @@ private struct LockScreenActivity: View {
             }
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Today if sold now").font(.system(size: 13)).foregroundStyle(soft)
+                    Text(paper ? "Test account today" : "Today if sold now").font(.system(size: 13)).foregroundStyle(soft)
                     Text(Fmt.money(s.todayPnl)).font(.system(size: 44, weight: .heavy)).monospacedDigit()
                         .foregroundStyle(s.todayPnl == 0 ? Color.white : Color.toneBright(s.todayPnl)).lineLimit(1).minimumScaleFactor(0.5)
                 }
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text("Worth now").font(.system(size: 13)).foregroundStyle(soft)
+                    Text(paper ? "Test worth" : "Worth now").font(.system(size: 13)).foregroundStyle(soft)
                     Text(Fmt.usd(s.worth)).font(.system(size: 28, weight: .heavy)).monospacedDigit()
                         .foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.5)
                 }
@@ -99,7 +101,11 @@ private struct LockScreenActivity: View {
                 Text("updated \(SolbotSnapshot.time(s.updatedAt))").font(.system(size: 13)).foregroundStyle(soft)
             }
             .padding(.top, 2)
-            if s.openTrades > 0 {
+            if paper, let best = s.bestText {
+                Text(best).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.gainBright).lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            if s.openTrades > 0, !paper {
                 if s.keepOn == true {
                     Label("Kept · holding up to 3 h", systemImage: "checkmark.circle.fill")
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.gainBright)
@@ -134,6 +140,6 @@ private struct LockScreenActivity: View {
             return "\(s.openTrades) open"
         }
         if let sym = s.lastSymbol { return "Last: \(sym) \(s.lastText ?? "")" }
-        return "No trades yet today"
+        return paper ? "No test trades yet today" : "No trades yet today"
     }
 }
